@@ -41,11 +41,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   StackExchange.Redis 3.4.35 / MIT / https://www.nuget.org/packages/StackExchange.Redis/3.4.35
     （大規模構成で選択できる管理者セッションストア。既定は本アプリの DB）
   Microsoft.Extensions.DependencyInjection 10.0.13 / MIT
-  Microsoft.Extensions.Configuration.Abstractions 10.0.15 / MIT
-  Microsoft.Extensions.Hosting.Abstractions 10.0.15 / MIT
-  Microsoft.Extensions.Logging.Abstractions 10.0.15 / MIT
+  Microsoft.Extensions.Configuration.Abstractions 11.0.0 / MIT
+  Microsoft.Extensions.Hosting.Abstractions 11.0.0 / MIT
+  Microsoft.Extensions.Logging.Abstractions 11.0.0 / MIT
   Microsoft.AspNetCore.OpenApi 10.0.15 / MIT / https://www.nuget.org/packages/Microsoft.AspNetCore.OpenApi
-  Scalar.AspNetCore 3.2.1 / MIT / https://www.nuget.org/packages/Scalar.AspNetCore/3.2.1
+  Scalar.AspNetCore 3.3.0 / MIT / https://www.nuget.org/packages/Scalar.AspNetCore/3.3.0
     （OpenAPI 文書を読む画面。画面本体は埋め込みアセットで同梱し、CDN の既定フォントと
       利用状況テレメトリーは無効化する）
   Jint 4.18.1 / BSD-2-Clause / https://github.com/sebastienros/jint
@@ -108,15 +108,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 フロントエンド（**成果物へ含まれるのは svelte のランタイム・qrcode・同梱した書体のみ。**
 残りはビルド時だけ使う）
 
-  svelte 5.59.1 / MIT / https://www.npmjs.com/package/svelte
-  vite 8.3.8 / MIT / https://www.npmjs.com/package/vite
+  svelte 5.59.2 / MIT / https://www.npmjs.com/package/svelte
+  vite 8.4.0 / MIT / https://www.npmjs.com/package/vite
   @sveltejs/vite-plugin-svelte 7.3.2 / MIT
   svelte-check 4.7.8 / MIT
-  vitest 5.1.1 / MIT / https://www.npmjs.com/package/vitest
+  vitest 5.1.2 / MIT / https://www.npmjs.com/package/vitest
   sass 1.108.2 / MIT
   typescript 6.0.3 / Apache-2.0
   @typescript/native（npm:typescript@7.0.2 の別名。svelte-check --tsgo 用） / Apache-2.0
-  eslint 10.15.0 / MIT / https://www.npmjs.com/package/eslint
+  eslint 10.16.0 / MIT / https://www.npmjs.com/package/eslint
   typescript-eslint 8.74.0 / MIT / https://www.npmjs.com/package/typescript-eslint
   eslint-plugin-svelte 3.24.1 / MIT / https://www.npmjs.com/package/eslint-plugin-svelte
   qrcode 1.5.4 / MIT / https://github.com/soldair/node-qrcode
@@ -163,9 +163,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
     （Redis 互換セッションストアの検証用。
       **別のコンテナとして立てるだけで、成果物には含まれない**）
   coverlet.collector 10.1.1 / MIT
-  Microsoft.Extensions.Configuration 10.0.15 / MIT
+  Microsoft.Extensions.Configuration 11.0.0 / MIT
     （設定の読み取りを試すのに使う。アプリ側は Abstractions だけを参照する）
-  Microsoft.Extensions.TimeProvider.Testing 10.11.1 / MIT
+  Microsoft.Extensions.TimeProvider.Testing 11.0.1 / MIT
   Microsoft.AspNetCore.Mvc.Testing 10.0.15 / MIT / https://www.nuget.org/packages/Microsoft.AspNetCore.Mvc.Testing/10.0.15
     （本体の起動コード・HTTP パイプラインを通す管理画面の契約テストに使用。
       https://github.com/dotnet/aspnetcore/blob/v10.0.13/LICENSE.txt、参照日 2026-10-22）
