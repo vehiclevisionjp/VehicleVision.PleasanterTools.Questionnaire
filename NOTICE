@@ -147,10 +147,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 
 テスト時のみ使用するもの
 
-  VehicleVision.PleasanterTools.Core.Web.Testing 0.3.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Web.Testing/0.3.0
+  VehicleVision.PleasanterTools.Core.Web.Testing 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Web.Testing/0.4.0
     （管理画面の共有契約テスト C1〜C5 と、0.3.0 からパスキーの契約テスト・仮想の認証器。xunit 2.9.3 のみを推移的に伴い、Core.Web には依存しない。
       https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/57eceb486b465856a541b9cc0d3cb4101bfc2cdc/LICENSING.md、
-      公開パッケージの nuspec とライセンスを確認。参照日 2026-10-22）
+      公開パッケージの nuspec とライセンスを確認。参照日 2026-10-22。0.4.0 の nuspec の依存は xunit 2.9.3 のみ。2026-11-29 確認）
   xunit 2.9.3 / Apache-2.0
   xunit.runner.visualstudio 4.0.1 / Apache-2.0
   Microsoft.NET.Test.Sdk 18.12.0 / MIT
