@@ -60,16 +60,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
     （Microsoft.IdentityModel.* と Newtonsoft.Json を推移的に伴う。いずれも MIT）
   Azure.Storage.Blobs 12.30.2 / MIT / https://github.com/Azure/azure-sdk-for-net
     （Azure.Core などを推移的に伴う。いずれも同リポジトリの MIT）
-  VehicleVision.PleasanterTools.Core.Data 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+  VehicleVision.PleasanterTools.Core.Data 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （DB の基盤。接続・暗号化検査・DbTime・マイグレーションと排他・手動コマンド・SqlDialect の汎用部分。Dapper・FluentMigrator・DB ドライバは、これが推移的に伴う）
-  VehicleVision.PleasanterTools.Core.Mail 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+  VehicleVision.PleasanterTools.Core.Mail 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （メール送信の部品。以下の AWSSDK.SimpleEmailV2・Azure.Communication.Email・Azure.Identity・MailKit・MimeKit・
       System.Security.Cryptography.Pkcs は、これが推移的に伴う。Issue #670）
-  VehicleVision.PleasanterTools.Core.Web 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+  VehicleVision.PleasanterTools.Core.Web 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （Web 層の部品。Pleasanter の本人確認と SSO・SAML の設定読み取り・検証、管理画面のパスキー（WebAuthn）の API。
       ASP.NET Core の共有フレームワークを使い、NuGet の依存は Otp.NET と、0.3.0 から Fido2 を推移的に伴う。0.4.0 から Core.Security 0.4.0 を推移的に伴う。Issue #706）
-  VehicleVision.PleasanterTools.Core.Security 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
-    （暗号化の部品。Core.Web 0.4.0 が推移的に伴う。NuGet の依存は無い。Core.Web の SecretProtector はこれへ委譲する。Core#233。参照日 2026-11-29）
+  VehicleVision.PleasanterTools.Core.Security 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+    （暗号化の部品。Core.Web 0.4.0 から推移的に伴い、0.5.0 から本アプリも直接参照する（Issue #1102）。NuGet の依存は無い。Core.Web の SecretProtector はこれへ委譲する。Core#233。参照日 2026-11-29）
   Fido2 4.3.3 / MIT / https://www.nuget.org/packages/Fido2/4.3.3
     （管理画面のパスキー（WebAuthn）の検証。Fido2NetLib。Core.Web 0.4.0 が推移的に伴う。
       ライセンスは NuGet の licenseExpression と、
@@ -147,7 +147,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 
 テスト時のみ使用するもの
 
-  VehicleVision.PleasanterTools.Core.Web.Testing 0.4.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Web.Testing/0.4.0
+  VehicleVision.PleasanterTools.Core.Web.Testing 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://www.nuget.org/packages/VehicleVision.PleasanterTools.Core.Web.Testing/0.5.0
     （管理画面の共有契約テスト C1〜C5 と、0.3.0 からパスキーの契約テスト・仮想の認証器。xunit 2.9.3 のみを推移的に伴い、Core.Web には依存しない。
       https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/57eceb486b465856a541b9cc0d3cb4101bfc2cdc/LICENSING.md、
       公開パッケージの nuspec とライセンスを確認。参照日 2026-10-22。0.4.0 の nuspec の依存は xunit 2.9.3 のみ。2026-11-29 確認）
