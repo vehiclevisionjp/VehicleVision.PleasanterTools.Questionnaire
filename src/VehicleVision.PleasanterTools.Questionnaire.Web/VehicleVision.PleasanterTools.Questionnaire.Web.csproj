@@ -17,6 +17,7 @@
     <PackageReference Include="Otp.NET" Version="1.4.1" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.3.0" />
     <!-- Pleasanter のログインの本人確認（PleasanterSessionVerifier）は Core.Web（NuGet）へ集約した（Issue #706） -->
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.5.0" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Web" Version="0.5.0" />
   </ItemGroup>
 
@@ -57,7 +58,8 @@
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.SamlOptions" Alias="SamlOptions" />
     <!-- Core.Web 0.1.0 が同名の型を持つため、本アプリの型を別名で明示する（暗黙の using との曖昧さを避ける） -->
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.PasswordHasher" Alias="PasswordHasher" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.SecretProtector" Alias="SecretProtector" />
+    <!-- 秘密の暗号化は Core.Security（NuGet）へ集約した（Issue #1102）。Core.Web が同名の型を持つため、別名で明示する -->
+    <Using Include="VehicleVision.PleasanterTools.Core.Security.SecretProtector" Alias="SecretProtector" />
     <!-- Core.Mail 0.5.0 が同名の MailSenderOptions を持つため、本アプリの型を別名で明示する -->
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Worker.MailSenderOptions" Alias="MailSenderOptions" />
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.TotpService" Alias="TotpService" />

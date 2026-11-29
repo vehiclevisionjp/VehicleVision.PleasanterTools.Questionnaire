@@ -20,14 +20,14 @@ public class SecretCipherAdapterTests
     [Fact]
     public void 旧の文脈を持たない暗号文を新しい文脈の窓口でそのまま読める()
     {
-        // 旧の AdminAuthenticator は protector.Protect(secret)（文脈なし）で暗号化していた
-        var protector = NewProtector();
-        var legacy = protector.Protect("JBSWY3DPEHPK3PXP");
+        // 旧の AdminAuthenticator は文脈なしで暗号化していた（移行前の実装で作った固定ベクトル）
+        var cipher = new SecretCipherAdapter(new SecretProtector(SecretVectors.Key));
 
-        var cipher = new SecretCipherAdapter(protector);
-
-        Assert.Equal("JBSWY3DPEHPK3PXP", cipher.Unprotect(legacy, Context));
-        Assert.Equal("JBSWY3DPEHPK3PXP", cipher.Unprotect(legacy, "別の文脈"));
+        Assert.Equal(SecretVectors.TotpPlain, cipher.Unprotect(SecretVectors.TotpV1, Context));
+        Assert.Equal(SecretVectors.TotpPlain, cipher.Unprotect(SecretVectors.TotpV1, "別の文脈"));
+        Assert.Equal(
+            SecretVectors.TotpPlain,
+            cipher.Unprotect(SecretVectors.TotpV2, SecretVectors.TotpContext));
     }
 
     [Fact]
@@ -44,25 +44,21 @@ public class SecretCipherAdapterTests
             () => cipher.Unprotect(written, $"{QuestionnaireDatabase.Instance.AppId}:totp:{Guid.NewGuid():D}"));
 
         // 文脈を持たない読み方では、束縛した暗号文を読まない
-        Assert.Null(protector.Unprotect(written));
+        Assert.Null(protector.Unprotect(written, null));
     }
 
     [Fact]
     public void 鍵が違えば旧の暗号文も読めない()
     {
-        var legacy = NewProtector().Protect("SECRET");
-
-        Assert.Throws<CryptographicException>(() => new SecretCipherAdapter(NewProtector()).Unprotect(legacy, Context));
+        Assert.Throws<CryptographicException>(
+            () => new SecretCipherAdapter(NewProtector()).Unprotect(SecretVectors.TotpV1, Context));
     }
 
     [Fact]
-    public void 文脈を持たない暗号化の書式は変えていない()
+    public void 書き込みはv2になる()
     {
-        // 旧の書式（v1）のまま。ほかの用途（設定の秘密・メールの本文など）の暗号文を読めなくしない
-        var protector = NewProtector();
-
-        Assert.StartsWith("v1$", protector.Protect("x"), StringComparison.Ordinal);
-        Assert.StartsWith("v2$", protector.Protect("x", Context), StringComparison.Ordinal);
+        // Core.Security は v2$ だけを書く（v1$ は読むだけ）
+        Assert.StartsWith("v2$", new SecretCipherAdapter(NewProtector()).Protect("x", Context), StringComparison.Ordinal);
     }
 
     [Fact]

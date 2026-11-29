@@ -23,12 +23,12 @@ public sealed class MailPayloadProtector(SecretProtector protector) : IMailPaylo
     public string Protect(OutgoingMail mail)
     {
         ArgumentNullException.ThrowIfNull(mail);
-        return protector.Protect(MailPayload.ToJson(mail));
+        return protector.Protect(MailPayload.ToJson(mail), SecretContexts.MailPayload);
     }
 
     public OutgoingMail? Unprotect(string protectedPayload)
     {
-        var json = protector.Unprotect(protectedPayload);
+        var json = protector.Unprotect(protectedPayload, SecretContexts.MailPayload);
         return json is null ? null : MailPayload.FromJson(json);
     }
 }

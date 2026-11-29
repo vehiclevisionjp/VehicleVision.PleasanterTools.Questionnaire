@@ -612,7 +612,7 @@ public sealed class AppSettingsProvider(
                 var definition = Definitions[key];
                 await store.SaveAsync(
                     key,
-                    definition.IsSecret ? secretProtector.Protect(value) : value,
+                    definition.IsSecret ? secretProtector.Protect(value, SecretContexts.AppSetting(key)) : value,
                     definition.IsSecret,
                     updatedByAdminUserId,
                     cancellationToken).ConfigureAwait(false);
@@ -682,7 +682,7 @@ public sealed class AppSettingsProvider(
             }
 
             var stored = definition.IsSecret
-                ? secretProtector.Unprotect(record.Value)
+                ? secretProtector.Unprotect(record.Value, SecretContexts.AppSetting(definition.Key))
                     ?? throw new InvalidOperationException($"設定を復号できません: {definition.Key}")
                 : record.Value;
             values[definition.Key] = definition.Normalize(stored);
