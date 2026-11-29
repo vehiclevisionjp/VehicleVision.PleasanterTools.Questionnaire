@@ -41,8 +41,8 @@ public class DbTimeTests
         var store = AdminTestSupport.CreateUserStore(
             factory,
             new Microsoft.Extensions.Time.Testing.FakeTimeProvider(now),
-            new VehicleVision.PleasanterTools.Questionnaire.Web.Services.SecretProtector(
-                VehicleVision.PleasanterTools.Questionnaire.Web.Services.SecretProtector.GenerateKey()));
+            new VehicleVision.PleasanterTools.Core.Security.SecretProtector(
+                VehicleVision.PleasanterTools.Core.Security.SecretProtector.GenerateKey()));
 
         await AdminTestSupport.ClearAdministratorsAsync(factory);
 

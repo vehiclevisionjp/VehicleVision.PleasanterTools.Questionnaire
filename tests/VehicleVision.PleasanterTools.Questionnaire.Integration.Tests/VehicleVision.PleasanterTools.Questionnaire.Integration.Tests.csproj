@@ -14,7 +14,7 @@
     <!-- 時間を進めて締め出しの解除を試すため。MIT -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="VehicleVision.PleasanterTools.Core.Web.Testing" Version="0.4.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Web.Testing" Version="0.5.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
   </ItemGroup>
@@ -39,6 +39,8 @@
   <ItemGroup>
     <!-- DB の基盤は Core.Data（NuGet）へ集約した。名前空間を暗黙に使えるようにする -->
     <Using Include="VehicleVision.PleasanterTools.Core.Data" />
+    <!-- 秘密の暗号化は Core.Security（NuGet）へ集約した（Issue #1102）。Core.Web が同名の型を持つため、別名で明示する -->
+    <Using Include="VehicleVision.PleasanterTools.Core.Security.SecretProtector" Alias="SecretProtector" />
   </ItemGroup>
 
 </Project>
