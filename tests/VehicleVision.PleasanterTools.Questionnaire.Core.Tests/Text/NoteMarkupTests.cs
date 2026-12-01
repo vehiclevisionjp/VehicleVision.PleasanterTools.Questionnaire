@@ -6,6 +6,27 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Core.Tests.Text;
 /// <summary>説明文ブロックの記法（Issue #108）。</summary>
 public sealed class NoteMarkupTests
 {
+    [Fact]
+    public void MarkdownのMermaid図は原文を保ったまま独立したブロックになる()
+    {
+        const string diagram = "flowchart TD\n  A[受付] --> B[登録]";
+        var blocks = NoteMarkup.Parse($"## 手順\n\n```mermaid\n{diagram}\n```\n\n詳細です。");
+
+        Assert.Equal(3, blocks.Length);
+        Assert.Equal(NoteBlockKind.Mermaid, blocks[1].Kind);
+        Assert.Equal(diagram, blocks[1].Diagram);
+        Assert.Empty(blocks[1].Inlines);
+        Assert.Equal(NoteBlockKind.Paragraph, blocks[2].Kind);
+    }
+
+    [Fact]
+    public void 閉じていないMermaidフェンスは図として扱わない()
+    {
+        var blocks = NoteMarkup.Parse("```mermaid\nflowchart TD\n  A --> B");
+
+        Assert.DoesNotContain(blocks, block => block.Kind == NoteBlockKind.Mermaid);
+    }
+
     private static string PlainText(NoteBlock block) =>
         string.Concat(block.Inlines.Select(inline => inline.Text));
 

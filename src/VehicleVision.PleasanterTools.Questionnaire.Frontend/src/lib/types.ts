@@ -157,7 +157,7 @@ export interface GridRow {
 }
 
 /** 説明文ブロックの段落の種類。**知らない値は出さない**（Issue #108）。 */
-export type NoteBlockKind = 'Paragraph' | 'Heading' | 'BulletList' | 'NumberedList';
+export type NoteBlockKind = 'Paragraph' | 'Heading' | 'BulletList' | 'NumberedList' | 'Mermaid';
 
 /** 説明文ブロックの文字装飾の種類。 */
 export type NoteInlineKind = 'Text' | 'Bold' | 'Italic' | 'Link' | 'AssetImage' | 'AssetLink';
@@ -180,6 +180,7 @@ export interface NoteListItem {
 
 /** 説明文ブロックの段落 1 つ。 */
 export interface NoteBlock {
+  diagram?: string | null;
   kind: NoteBlockKind;
   inlines: NoteInline[];
   items: NoteListItem[];
@@ -227,6 +228,7 @@ export interface Page {
 }
 
 export interface PageButtonCondition {
+  label?: LocalizedText;
   visibleWhen?: VisibilityCondition | null;
   enabledWhen?: VisibilityCondition | null;
 }
@@ -258,6 +260,7 @@ export interface SurveyDefinition {
   showProgress: boolean;
   confirmationMessage?: LocalizedText;
   /** 完了画面の本文を安全な要素として描画するための構造。 */
+  descriptionBlocks?: Record<string, NoteBlock[]> | null;
   confirmationBlocks?: Record<string, NoteBlock[]> | null;
   allowEditingAfterSubmit: boolean;
   /** 回答画面の見た目（Issue #56）。**無ければ既定の見た目。** */

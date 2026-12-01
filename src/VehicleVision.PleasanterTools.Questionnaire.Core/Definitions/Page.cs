@@ -45,6 +45,9 @@ public sealed record Page
 /// <summary>標準ボタン 1 つの出し分け。</summary>
 public sealed record PageButtonCondition
 {
+    /// <summary>前後のページへ進むボタンの表示名。空欄なら標準文言を使う。</summary>
+    public LocalizedText? Label { get; init; }
+
     /// <summary>ボタンを表示する条件。未指定または空なら常に表示する。</summary>
     public VisibilityCondition? VisibleWhen { get; init; }
 
@@ -58,6 +61,7 @@ public sealed record PageButtons
     public PageButtonCondition? Submit { get; init; }
 
     public PageButtonCondition? Next { get; init; }
+
 
     public PageButtonCondition? Previous { get; init; }
 

@@ -665,7 +665,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
   'question.descriptionPlaceholder': '보충(선택)',
   'question.descriptionFormat': '설명문을 작성하는 방법',
   'question.descriptionFormatPlain': '플레인(개행만)',
-  'question.descriptionFormatMarkup': '기법',
+  'question.descriptionFormatMarkup': 'Markdown',
   'question.markupPlaceholder': '본문(선택 사항). 빈 줄로 단락이 나뉘어집니다\\\\\\\\n예: **굵게** * 기울임꼴* [링크 문자](https://example.com/)',
   'question.markupHint': '사용할 수 있는 쓰는 방법: **굵게** / * 기울임꼴* / [문자](https://…) / 줄 머리의 「- 」로 글머리 기호 / 줄 머리의 「1. 」로 번호 첨부 / 줄 머리의 「## 」로 표제. \\\\\\\\nHTML 은 사용할 수 없습니다 (그대로 문자로 표시됩니다). 링크는 https만 사용할 수 있습니다.',
   'question.moveUp': '위로',
@@ -1280,6 +1280,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
   'autoReply.fromNameAcsNote':
     '전송에 Azure Communication Services를 사용하는 경우 표시 이름은 여기서 변경되지 않습니다. Azure 측 MailFrom 주소에 등록한 표시 이름이 사용됩니다.',
   'pageButtons.title': '페이지 하단 버튼',
+  'pageButtons.navigationLabel': '버튼 문구(선택 사항)',
   'pageButtons.hint': '설정하지 않은 버튼은 항상 표시되고 사용할 수 있습니다.',
   'pageButtons.previous': '이전',
   'pageButtons.next': '다음',

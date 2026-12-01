@@ -1300,15 +1300,16 @@
 
     <label>
       {t('editor.description')}
-      <input
-        type="text"
+      <textarea
+        rows="5"
+        maxlength="4000"
         value={text(definition.description, editing)}
         oninput={(event) =>
           (definition = {
             ...definition!,
             description: withText(definition!.description, event.currentTarget.value, editing),
           })}
-      />
+      ></textarea>
     </label>
 
     <label>
@@ -1650,10 +1651,24 @@
         <summary>{t('pageButtons.title')}</summary>
         <p class="hint">{t('pageButtons.hint')}</p>
 
+
         {#each standardButtonKinds as kind (kind)}
           {@const button = page.buttons?.[kind]}
           <section class="button-settings">
             <h3>{standardButtonTitle(kind)}</h3>
+            {#if kind !== 'submit'}
+              <label>
+                {t('pageButtons.navigationLabel')}
+                <input
+                  type="text"
+                  value={text(button?.label, editing)}
+                  oninput={(event) =>
+                    updateStandardButton(pageIndex, kind, {
+                      label: withText(button?.label, event.currentTarget.value, editing),
+                    })}
+                />
+              </label>
+            {/if}
             <ConditionEditor
               title={t('pageButtons.visibleWhen')}
               condition={button?.visibleWhen}

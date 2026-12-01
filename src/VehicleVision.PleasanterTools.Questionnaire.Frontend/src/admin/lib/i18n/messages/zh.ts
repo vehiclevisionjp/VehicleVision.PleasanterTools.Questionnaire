@@ -722,7 +722,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'question.descriptionPlaceholder': '补充说明（可选）',
   'question.descriptionFormat': '说明文字格式',
   'question.descriptionFormatPlain': '纯文本（仅换行）',
-  'question.descriptionFormatMarkup': '标记语法',
+  'question.descriptionFormatMarkup': 'Markdown',
   'question.markupPlaceholder': '正文（可选）。空行会分隔段落\n例如：**粗体** *斜体* [链接文字](https://example.com/)',
   'question.markupHint':
     '支持以下格式：**粗体** / *斜体* / [文字](https://…) / 行首使用“- ”创建项目符号列表 / 行首使用“1. ”创建编号列表 / 行首使用“## ”创建标题。\n不支持 HTML（将直接显示为文本）。链接只能使用 https。',
@@ -1392,6 +1392,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
     '答题者的浏览器会完成一个简短的计算挑战，以提高自动批量提交的成本。面向公众开放的问卷建议保持启用；如果是仅向特定人员提供 URL 的内部问卷，则可以关闭。',
   'settings.proofOfWorkKeepsOthers': '关闭后，提交票据、提交前最短等待时间和蜜罐字段仍然有效。',
   'pageButtons.title': '页面底部按钮',
+  'pageButtons.navigationLabel': '按钮文案（可选）',
   'pageButtons.hint': '未设置的按钮将始终显示并可用。',
   'pageButtons.previous': '上一步',
   'pageButtons.next': '下一步',
