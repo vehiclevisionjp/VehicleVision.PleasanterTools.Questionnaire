@@ -1550,6 +1550,7 @@ export const en: Record<MessageKey, string> = {
     'Turning it off keeps the submission ticket, the minimum time before submitting, and the '
     + 'honeypot field in effect.',
   'pageButtons.title': 'Buttons at the bottom of the page',
+  'pageButtons.navigationLabel': 'Button label (optional)',
   'pageButtons.hint': 'Unconfigured buttons remain always visible and enabled.',
   'pageButtons.previous': 'Previous',
   'pageButtons.next': 'Next',
