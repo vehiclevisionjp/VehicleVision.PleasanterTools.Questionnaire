@@ -507,13 +507,13 @@
 
       <nav class="actions">
         {#if stepIndex > 0}
-          <button type="button" class="secondary" onclick={goBack}>{t('preview.back')}</button>
+          <button type="button" class="secondary" onclick={goBack}>{text(currentStep?.page.buttons?.previous?.label, language, definition.fallbackLanguage).trim() || t('preview.back')}</button>
         {/if}
         {#if isLastStep}
           <!-- **送信のボタンは出さない。** 押せるボタンがあると、押した人は送れたと思う -->
           <span class="end">{t('preview.end')}</span>
         {:else}
-          <button type="button" onclick={goNext}>{t('preview.next')}</button>
+          <button type="button" onclick={goNext}>{text(currentStep?.page.buttons?.next?.label, language, definition.fallbackLanguage).trim() || t('preview.next')}</button>
         {/if}
       </nav>
     {/if}

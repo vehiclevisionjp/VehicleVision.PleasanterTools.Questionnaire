@@ -328,6 +328,7 @@ export interface Page {
 }
 
 export interface PageButtonCondition {
+  label?: LocalizedText;
   visibleWhen?: VisibilityCondition | null;
   enabledWhen?: VisibilityCondition | null;
 }
