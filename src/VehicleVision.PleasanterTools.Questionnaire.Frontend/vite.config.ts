@@ -55,9 +55,25 @@ function emitFontLicenses(): Plugin {
   };
 }
 
+function emitMermaidLicenses(): Plugin {
+  return {
+    name: 'questionnaire:emit-mermaid-licenses',
+    apply: 'build',
+    generateBundle() {
+      for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `mermaid-licenses/${name}.txt`,
+          source: readFileSync(resolve(import.meta.dirname, 'node_modules/@mermaid-js/tiny', name)),
+        });
+      }
+    },
+  };
+}
+
 // ビルド成果物は .Web の wwwroot へ出す。**単一のアプリとして配信するため**
 export default defineConfig({
-  plugins: [svelte(), forbidInlineFonts(), emitFontLicenses()],
+  plugins: [svelte(), forbidInlineFonts(), emitFontLicenses(), emitMermaidLicenses()],
   // **配置先のサブパスを組み立て時に焼き込まない**（Issue #465）。
   //   - JS と CSS からの参照は**自分の位置からの相対**にする（`./`）。
   //     サブパスがどこでも、資産同士は同じ `assets/` の中で見つかる

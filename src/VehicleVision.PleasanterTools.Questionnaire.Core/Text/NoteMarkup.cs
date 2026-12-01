@@ -97,9 +97,26 @@ public static class NoteMarkup
             items.Clear();
         }
 
-        foreach (var raw in lines)
+        for (var index = 0; index < lines.Length; index++)
         {
-            var line = raw.Trim();
+            var line = lines[index].Trim();
+            if (line.Equals("```mermaid", StringComparison.OrdinalIgnoreCase))
+            {
+                var end = Array.FindIndex(lines, index + 1, raw => raw.Trim() == "```");
+                if (end >= 0)
+                {
+                    FlushParagraph();
+                    FlushList();
+                    var diagram = string.Join('\n', lines[(index + 1)..end]).Trim();
+                    if (diagram.Length > 0)
+                    {
+                        blocks.Add(new NoteBlock(NoteBlockKind.Mermaid, [], []) { Diagram = diagram });
+                    }
+
+                    index = end;
+                    continue;
+                }
+            }
 
             if (line.Length == 0)
             {

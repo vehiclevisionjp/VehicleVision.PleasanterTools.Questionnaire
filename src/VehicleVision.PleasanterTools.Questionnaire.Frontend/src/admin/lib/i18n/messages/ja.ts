@@ -732,7 +732,7 @@ export const ja = {
   'editor.title': '題名',
   'editor.description': '説明（任意）',
   'editor.confirmationMessage': '送信後に表示するメッセージ（任意）',
-  'editor.confirmationMarkupHint': '説明と送信後メッセージには Markdown（見出し・箇条書き・太字・リンク）を使えます。送信後メッセージの配布物には、下で発行した asset: を使えます。',
+  'editor.confirmationMarkupHint': '説明と送信後メッセージには Markdown（見出し・箇条書き・太字・リンク・Mermaidのフローチャートとシーケンス図）を使えます。送信後メッセージの配布物には、下で発行した asset: を使えます。',
   'editor.assetTicketExpiration': '配布ファイルの配り方',
   'editor.assetTicketCompletedOnly': '完了したときだけ',
   'editor.assetTicketCompletedOnlyWarning':
