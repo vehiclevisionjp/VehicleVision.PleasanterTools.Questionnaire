@@ -1244,7 +1244,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'autoReply.subject': '主题',
   'autoReply.fromAddress': '发件地址',
   'autoReply.fromAddressHint':
-    '为了确保邮件身份验证和送达率，此地址由服务器全局设置固定，无法为单份问卷单独更改。',
+    '只填写 @ 之前的部分，域名由全局发件人设置固定。留空则使用全局地址。',
   'autoReply.fromName': '发件人显示名称',
   'autoReply.fromNameHint': '留空时使用服务器全局设置。可以为每种语言分别设置。',
   'autoReply.fromNameAcsNote':
@@ -1299,6 +1299,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'autoReply.problem.SubjectMissing': '主题不能为空。',
   'autoReply.problem.BodyMissing': '正文不能为空。',
   'autoReply.problem.FromNameInvalid': '发件人显示名称不能包含换行符。',
+  'autoReply.problem.FromLocalPartInvalid': '请只输入有效的半角邮箱用户名，不含 @ 和域名。',
   'autoReply.problem.ReplyToInvalid': '请输入有效的 Reply-To 电子邮箱地址，且不能包含换行符。',
   'autoReply.problem.BccInvalid': '请输入有效的 BCC 电子邮箱地址，且不能包含换行符。',
   'autoReply.publishBlocked': '无法发布。请先修正自动回复邮件设置。',

@@ -1386,7 +1386,7 @@ export const en: Record<MessageKey, string> = {
   'autoReply.subject': 'Subject',
   'autoReply.fromAddress': 'From address',
   'autoReply.fromAddressHint':
-    'To protect mail authentication and deliverability, this address is fixed by the server-wide setting and cannot be changed per survey.',
+    'Enter only the part before @. The domain is fixed by the shared sender setting. Leave blank to use the shared address.',
   'autoReply.fromName': 'From display name',
   'autoReply.fromNameHint':
     'Leave blank to use the server-wide setting. You can set it separately for each language.',
@@ -1442,6 +1442,7 @@ export const en: Record<MessageKey, string> = {
   'autoReply.problem.SubjectMissing': 'The subject is empty.',
   'autoReply.problem.BodyMissing': 'The body is empty.',
   'autoReply.problem.FromNameInvalid': 'The From display name cannot contain a line break.',
+  'autoReply.problem.FromLocalPartInvalid': 'Enter a valid ASCII email local part without @ or a domain.',
   'autoReply.problem.ReplyToInvalid':
     'Enter a valid Reply-To email address. Line breaks are not allowed.',
   'autoReply.problem.BccInvalid': 'Enter a valid BCC email address. Line breaks are not allowed.',

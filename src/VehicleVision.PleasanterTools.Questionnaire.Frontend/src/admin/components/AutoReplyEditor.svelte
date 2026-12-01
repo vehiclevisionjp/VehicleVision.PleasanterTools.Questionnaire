@@ -314,7 +314,21 @@
 
     <label>
       {t('autoReply.fromAddress')}
-      <input type="text" value={preview?.fromAddress ?? ''} readonly />
+      {#if preview?.fromDomain}
+        <span class="sender-address">
+          <input
+            type="text"
+            maxlength="64"
+            value={autoReply?.fromLocalPart ?? ''}
+            placeholder={preview.defaultFromLocalPart ?? ''}
+            oninput={(event) =>
+              update({ fromLocalPart: event.currentTarget.value || undefined })}
+          />
+          <span>@{preview.fromDomain}</span>
+        </span>
+      {:else}
+        <input type="text" value={preview?.fromAddress ?? ''} readonly />
+      {/if}
     </label>
     <p class="hint">{t('autoReply.fromAddressHint')}</p>
 
@@ -483,6 +497,17 @@
 </section>
 
 <style lang="scss">
+  .sender-address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+
+    input {
+      flex: 1;
+      min-width: 10ch;
+    }
+  }
   .auto-reply {
     margin-block: var(--space-6);
     padding: var(--space-4);

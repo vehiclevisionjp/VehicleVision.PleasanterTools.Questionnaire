@@ -968,6 +968,11 @@ public static class ServerMessages
             "Your sign-in ID is not an email address, so a test message cannot be sent.",
             "Không thể gửi thử vì ID đăng nhập không phải là địa chỉ email.");
         Add(
+            ServerMessageKeys.AutoReplyFromLocalPartInvalid,
+            "差出人アドレスの @ より前と、共通の差出人設定を確認してください。",
+            "Check the part before @ and the shared sender configuration.",
+            "Hãy kiểm tra phần trước @ và cấu hình người gửi chung.");
+        Add(
             ServerMessageKeys.AutoReplyTestMailDisabled,
             "メールの送信がサーバ側で有効になっていないため、試し送信できません。",
             "Mail sending is not enabled on the server, so a test message cannot be sent.",

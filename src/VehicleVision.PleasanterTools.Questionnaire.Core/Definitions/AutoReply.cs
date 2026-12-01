@@ -41,7 +41,10 @@ public sealed record AutoReplySettings
     /// <summary>指定した選択肢の回答者だけに付ける追記。</summary>
     public AutoReplyConditionalBody? ConditionalBody { get; init; }
 
-    /// <summary>差出人の表示名。**アドレスは全体設定から変えない。**</summary>
+    /// <summary>共通の差出人ドメインを使うローカル部。空なら共通アドレスを使用する。</summary>
+    public string? FromLocalPart { get; init; }
+
+    /// <summary>差出人の表示名。</summary>
     public LocalizedText? FromName { get; init; }
 
     /// <summary>返信先。**未設定なら全体設定を使う。**</summary>
