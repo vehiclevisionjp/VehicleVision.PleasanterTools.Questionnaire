@@ -611,7 +611,7 @@ export const vi: Partial<Record<MessageKey, string>> = {
   "question.descriptionPlaceholder": "Lưu ý (tùy chọn)",
   "question.descriptionFormat": "Phong cách mô tả",
   "question.descriptionFormatPlain": "Đồng bằng (chỉ ngắt dòng)",
-  "question.descriptionFormatMarkup": "Đánh dấu",
+  "question.descriptionFormatMarkup": "Markdown",
   "question.markupPlaceholder": "Thân (tùy chọn). Một dòng trống bắt đầu một đoạn mới\nví dụ: **đậm** *nghiêng* [văn bản liên kết](https://example.com/)",
   "question.markupHint": "Được hỗ trợ: **bold** / *italic* / [text](https://…) / \"- \" cho dấu đầu dòng / \"1. \" cho số / \"## \" cho tiêu đề.\nHTML không được hỗ trợ (nó xuất hiện dưới dạng văn bản thuần túy). Liên kết phải sử dụng https.",
   "question.moveUp": "Di chuyển lên",

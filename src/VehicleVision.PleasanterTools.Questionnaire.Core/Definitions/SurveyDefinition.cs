@@ -22,6 +22,10 @@ public sealed record SurveyDefinition
 
     public LocalizedText? Description { get; init; }
 
+    /// <summary>アンケートの説明を安全な Markdown のブロックへ変換したもの。</summary>
+    public IReadOnlyDictionary<string, ImmutableArray<NoteBlock>>? DescriptionBlocks =>
+        ParseMarkdown(Description);
+
     public ImmutableArray<Page> Pages { get; init; } = [];
 
     /// <summary>回答画面の表示モード。</summary>
@@ -39,7 +43,7 @@ public sealed record SurveyDefinition
     /// <see cref="ConfirmationMessage"/> だけに置き、構造との二重管理を避ける。
     /// </remarks>
     public IReadOnlyDictionary<string, ImmutableArray<NoteBlock>>? ConfirmationBlocks =>
-        ParseConfirmation();
+        ParseMarkdown(ConfirmationMessage);
 
     /// <summary>回答の編集を許すか。</summary>
     public bool AllowEditingAfterSubmit { get; init; } = true;
@@ -94,18 +98,18 @@ public sealed record SurveyDefinition
     public Question? FindQuestion(string questionId) =>
         AllQuestions.FirstOrDefault(question => question.QuestionId == questionId);
 
-    private IReadOnlyDictionary<string, ImmutableArray<NoteBlock>>? ParseConfirmation()
+    private static IReadOnlyDictionary<string, ImmutableArray<NoteBlock>>? ParseMarkdown(LocalizedText? source)
     {
-        if (ConfirmationMessage is null)
+        if (source is null)
         {
             return null;
         }
 
         var byLanguage = new Dictionary<string, ImmutableArray<NoteBlock>>(
             StringComparer.OrdinalIgnoreCase);
-        foreach (var language in ConfirmationMessage.Languages)
+        foreach (var language in source.Languages)
         {
-            var blocks = Text.NoteMarkup.Parse(ConfirmationMessage.Get(language));
+            var blocks = Text.NoteMarkup.Parse(source.Get(language));
             if (blocks.Length > 0)
             {
                 byLanguage[language] = blocks;

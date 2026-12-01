@@ -1300,15 +1300,16 @@
 
     <label>
       {t('editor.description')}
-      <input
-        type="text"
+      <textarea
+        rows="5"
+        maxlength="4000"
         value={text(definition.description, editing)}
         oninput={(event) =>
           (definition = {
             ...definition!,
             description: withText(definition!.description, event.currentTarget.value, editing),
           })}
-      />
+      ></textarea>
     </label>
 
     <label>
