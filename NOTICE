@@ -62,7 +62,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
     （Azure.Core などを推移的に伴う。いずれも同リポジトリの MIT）
   VehicleVision.PleasanterTools.Core.Data 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （DB の基盤。接続・暗号化検査・DbTime・マイグレーションと排他・手動コマンド・SqlDialect の汎用部分。Dapper・FluentMigrator・DB ドライバは、これが推移的に伴う）
-  VehicleVision.PleasanterTools.Core.Mail 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+  VehicleVision.PleasanterTools.Core.Mail 0.7.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （メール送信の部品。以下の AWSSDK.SimpleEmailV2・Azure.Communication.Email・Azure.Identity・MailKit・MimeKit・
       System.Security.Cryptography.Pkcs は、これが推移的に伴う。Issue #670）
   VehicleVision.PleasanterTools.Core.Web 0.5.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core

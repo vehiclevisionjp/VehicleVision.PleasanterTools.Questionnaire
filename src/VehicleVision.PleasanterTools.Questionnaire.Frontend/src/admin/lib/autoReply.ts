@@ -60,6 +60,12 @@ export function validateAutoReply(definition: SurveyDefinition): AutoReplyProble
       problems.push({ code: 'ConditionalBodyInvalid' });
     }
   }
+  const localPart = settings.fromLocalPart;
+  if (localPart && (localPart.length > 64 ||
+      !/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/i.test(localPart) ||
+      /\s/u.test(localPart))) {
+    problems.push({ code: 'FromLocalPartInvalid' });
+  }
   if (localizedContainsNewLine(settings.fromName)) {
     problems.push({ code: 'FromNameInvalid' });
   }

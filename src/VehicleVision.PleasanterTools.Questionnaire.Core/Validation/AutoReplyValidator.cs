@@ -45,6 +45,9 @@ public enum AutoReplyProblemCode
 
     /// <summary>条件付き追記の選択肢または本文が無効。</summary>
     ConditionalBodyInvalid,
+
+    /// <summary>差出人アドレスのローカル部が無効。</summary>
+    FromLocalPartInvalid,
 }
 
 /// <summary>自動返信の設定の不備 1 件。</summary>

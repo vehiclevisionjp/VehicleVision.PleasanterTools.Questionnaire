@@ -1100,6 +1100,8 @@ export const previewNotes = (markups: (string | null)[]) =>
 
 export interface AutoReplyPreview {
   fromAddress: string;
+  fromDomain?: string | null;
+  defaultFromLocalPart?: string | null;
   fromName: string | null;
   toAddress: string;
   replyToAddress: string | null;

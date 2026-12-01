@@ -20,7 +20,11 @@ public sealed record AutoReplyPreviewResponse(
     string? BccAddress,
     string Subject,
     string Body,
-    ImmutableArray<string> UnknownKeywords);
+    ImmutableArray<string> UnknownKeywords)
+{
+    public string? FromDomain { get; init; }
+    public string? DefaultFromLocalPart { get; init; }
+}
 
 /// <summary>保存前の自動返信を、本番と同じ合成処理で確かめる口（Issue #319）。</summary>
 /// <remarks>
@@ -87,6 +91,12 @@ public static class AdminAutoReplyEndpoints
                 {
                     message = ServerMessages.Get(
                         ServerMessageKeys.AutoReplyTestMailDisabled,
+                        RequestLanguage.Of(context)),
+                }),
+                AutoReplyTestMailOutcome.FromLocalPartInvalid => Results.BadRequest(new
+                {
+                    message = ServerMessages.Get(
+                        ServerMessageKeys.AutoReplyFromLocalPartInvalid,
                         RequestLanguage.Of(context)),
                 }),
                 _ => Results.Problem(
@@ -162,7 +172,15 @@ public static class AdminAutoReplyEndpoints
             values);
 
         var composed = mail ?? new OutgoingMail(PreviewAddress, string.Empty, string.Empty);
-        var headers = MailMessageFactory.ResolveHeaders(options, composed);
+        var domain = MailMessageFactory.FromDomain(options.FromAddress);
+        var localPart = settings?.FromLocalPart;
+        var headers = MailMessageFactory.ResolveHeaders(
+            options,
+            composed with
+            {
+                FromLocalPart = domain is not null && localPart is not null
+                    && MailMessageFactory.IsValidFromLocalPart(localPart) ? localPart : null,
+            });
         return new AutoReplyPreviewResponse(
             headers.FromAddress,
             headers.FromName,
@@ -171,7 +189,11 @@ public static class AdminAutoReplyEndpoints
             headers.BccAddress,
             mail?.Subject ?? string.Empty,
             mail?.Body ?? string.Empty,
-            unknown);
+            unknown)
+        {
+            FromDomain = domain,
+            DefaultFromLocalPart = domain is null ? null : options.FromAddress[..options.FromAddress.LastIndexOf('@')],
+        };
     }
 
     private static ResponsePayload SamplePayload(

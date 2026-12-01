@@ -15,6 +15,7 @@ public enum AutoReplyTestMailOutcome
     LoginIdNotEmail,
     MailDisabled,
     QueueFailed,
+    FromLocalPartInvalid,
 }
 
 /// <summary>保存前の完了メールを、管理者本人へ試し送信する（Issue #319）。</summary>
@@ -63,6 +64,14 @@ public sealed class AutoReplyTestMailer(
             return AutoReplyTestMailOutcome.MailDisabled;
         }
 
+        var localPart = definition.AutoReply?.FromLocalPart;
+        if (!string.IsNullOrEmpty(localPart)
+            && (MailMessageFactory.FromDomain(options.FromAddress) is null
+                || !MailMessageFactory.IsValidFromLocalPart(localPart)))
+        {
+            return AutoReplyTestMailOutcome.FromLocalPartInvalid;
+        }
+
         try
         {
             var preview = AdminAutoReplyEndpoints.Preview(
@@ -79,7 +88,10 @@ public sealed class AutoReplyTestMailer(
                 preview.Body,
                 preview.FromName,
                 preview.ReplyToAddress,
-                preview.BccAddress);
+                preview.BccAddress)
+            {
+                FromLocalPart = localPart,
+            };
             var surveyId = Guid.TryParse(definition.SurveyId, out var parsed)
                 ? parsed
                 : Guid.Empty;

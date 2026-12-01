@@ -57,6 +57,12 @@ public static class PublishInspector
         ArgumentNullException.ThrowIfNull(mapping);
 
         var lookups = definition.GetLookups();
+        var autoReply = AutoReplyValidator.Validate(definition);
+        if (definition.AutoReply is { Enabled: true, FromLocalPart: { Length: > 0 } localPart }
+            && !MailMessageFactory.IsValidFromLocalPart(localPart))
+        {
+            autoReply = autoReply.Add(new AutoReplyProblem(AutoReplyProblemCode.FromLocalPartInvalid));
+        }
         return new PublishInspection(
             MappingValidator.Validate(
                 mapping,
@@ -65,7 +71,7 @@ public static class PublishInspector
                 PleasanterColumn.IsAttachment,
                 column => PleasanterColumn.RecordPropertyOf(column)?.ValueKind),
             SurveyFlowValidator.Validate(definition),
-            AutoReplyValidator.Validate(definition),
+            autoReply,
             definition.AssetDelivery is
             {
                 Expiration: AssetTicketExpiration.DaysAfterResponse,

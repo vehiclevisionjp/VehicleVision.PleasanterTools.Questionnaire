@@ -1340,7 +1340,7 @@ export const ja = {
   'autoReply.subject': '件名',
   'autoReply.fromAddress': '差出人アドレス',
   'autoReply.fromAddressHint':
-    '迷惑メール判定を避けるため、サーバの全体設定に固定されています。アンケートからは変更できません。',
+    '共通設定のドメインを使います。@ より前だけ入力できます。空欄なら共通の差出人を使います。',
   'autoReply.fromName': '差出人の表示名',
   'autoReply.fromNameHint': '未設定ならサーバの全体設定を使います。言語ごとに設定できます。',
   'autoReply.fromNameAcsNote':
@@ -1395,6 +1395,7 @@ export const ja = {
   'autoReply.problem.SubjectMissing': '件名が空です。',
   'autoReply.problem.BodyMissing': '本文が空です。',
   'autoReply.problem.FromNameInvalid': '差出人の表示名に改行は使えません。',
+  'autoReply.problem.FromLocalPartInvalid': '差出人アドレスの @ より前だけを、半角で正しく入力してください。',
   'autoReply.problem.ReplyToInvalid': '返信先を正しいメールアドレスで入力してください。改行は使えません。',
   'autoReply.problem.BccInvalid': 'BCC を正しいメールアドレスで入力してください。改行は使えません。',
   'autoReply.publishBlocked': '公開できません。自動返信メールの設定を直してください。',

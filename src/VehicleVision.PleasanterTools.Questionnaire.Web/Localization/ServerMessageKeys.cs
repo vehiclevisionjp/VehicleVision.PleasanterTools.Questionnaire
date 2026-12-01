@@ -338,6 +338,7 @@ public static class ServerMessageKeys
     public const string SettingAboveMaximum = "settings.aboveMaximum";
 
     /// <summary>メール送信を有効にするのに差出人が無い。</summary>
+    public const string AutoReplyFromLocalPartInvalid = "autoReply.fromLocalPartInvalid";
     public const string MailFromAddressRequired = "settings.mailFromAddressRequired";
 
     /// <summary>メール送信を有効にするのに公開 URL が無い。</summary>

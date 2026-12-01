@@ -92,7 +92,10 @@ public static class AutoReplyComposer
             body,
             settings.FromName?.Get(language, definition.FallbackLanguage),
             settings.ReplyToAddress?.Trim(),
-            settings.BccAddress?.Trim());
+            settings.BccAddress?.Trim())
+        {
+            FromLocalPart = settings.FromLocalPart,
+        };
     }
 
     /// <summary>設定された設問から宛先を得る。**送れないなら <c>null</c>。**</summary>
