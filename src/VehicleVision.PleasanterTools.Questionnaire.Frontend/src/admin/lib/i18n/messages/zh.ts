@@ -1256,6 +1256,11 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'autoReply.bccWarning':
     '注意：BCC 收件人可以看到答题者的电子邮箱地址。如果正文包含 {{answers}}，完整回答内容也会发送给该收件人。每提交一份回答都会发送一封邮件。',
   'autoReply.body': '正文',
+  'autoReply.conditionQuestion': '用于条件附言的题目',
+  'autoReply.conditionChoice': '添加附言的选项',
+  'autoReply.conditionText': '匹配时添加的纯文本',
+  'autoReply.conditionTest': '在预览和测试邮件中匹配条件',
+  'autoReply.problem.ConditionalBodyInvalid': '请选择有效选项并输入附言。',
   'autoReply.bodyHint': '不支持格式设置，只能发送纯文本。',
   'autoReply.placeholders':
     '选择关键字即可将其插入正文中的光标位置。未使用关键字的内容不会自动添加到邮件中。',

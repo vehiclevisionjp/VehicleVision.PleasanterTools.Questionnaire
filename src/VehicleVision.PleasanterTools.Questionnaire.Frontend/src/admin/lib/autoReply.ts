@@ -50,6 +50,16 @@ export function validateAutoReply(definition: SurveyDefinition): AutoReplyProble
 
   if (isBlank(settings.subject)) {problems.push({ code: 'SubjectMissing' });}
   if (isBlank(settings.body)) {problems.push({ code: 'BodyMissing' });}
+  const conditional = settings.conditionalBody;
+  if (conditional) {
+    const question = questions.find((item) => item.questionId === conditional.questionId);
+    const choices = question?.choices?.filter((choice) => choice.value === conditional.choiceValue) ?? [];
+    if ((question?.type !== 'Radio' && question?.type !== 'Dropdown') ||
+        !conditional.choiceValue.trim() || choices.length !== 1 || choices[0]?.isOther ||
+        isBlank(conditional.text)) {
+      problems.push({ code: 'ConditionalBodyInvalid' });
+    }
+  }
   if (localizedContainsNewLine(settings.fromName)) {
     problems.push({ code: 'FromNameInvalid' });
   }

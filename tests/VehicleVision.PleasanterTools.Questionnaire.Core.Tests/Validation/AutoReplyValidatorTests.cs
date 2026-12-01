@@ -43,6 +43,32 @@ public class AutoReplyValidatorTests
     private static AutoReplyProblemCode[] Codes(ImmutableArray<AutoReplyProblem> problems) =>
         [.. problems.Select(problem => problem.Code)];
 
+    [Theory]
+    [InlineData("online", "ご案内", true)]
+    [InlineData("missing", "ご案内", false)]
+    [InlineData("online", " ", false)]
+    [InlineData("other", "ご案内", false)]
+    public void 条件付き追記の選択肢と本文を検証する(string value, string text, bool valid)
+    {
+        var singleChoice = FreeText("attendance") with
+        {
+            Type = QuestionType.Radio,
+            Choices =
+            [
+                new Choice("online", LocalizedText.Japanese("オンライン")),
+                new Choice("other", LocalizedText.Japanese("その他"), IsOther: true),
+            ],
+        };
+        var settings = Valid with
+        {
+            ConditionalBody = new("attendance", value, LocalizedText.Japanese(text)),
+        };
+
+        var codes = Codes(AutoReplyValidator.Validate(Definition(settings, Email(), singleChoice)));
+
+        Assert.Equal(valid ? [] : [AutoReplyProblemCode.ConditionalBodyInvalid], codes);
+    }
+
     [Fact]
     public void 設定していなければ何も言わない()
     {

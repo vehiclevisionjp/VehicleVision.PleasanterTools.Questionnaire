@@ -38,6 +38,9 @@ public sealed record AutoReplySettings
     /// </remarks>
     public LocalizedText? Body { get; init; }
 
+    /// <summary>指定した選択肢の回答者だけに付ける追記。</summary>
+    public AutoReplyConditionalBody? ConditionalBody { get; init; }
+
     /// <summary>差出人の表示名。**アドレスは全体設定から変えない。**</summary>
     public LocalizedText? FromName { get; init; }
 
