@@ -633,7 +633,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "question.descriptionPlaceholder": "Nota (opcional)",
   "question.descriptionFormat": "Estilo de la descripción",
   "question.descriptionFormatPlain": "Texto sin formato (solo saltos de línea)",
-  "question.descriptionFormatMarkup": "Marcado",
+  "question.descriptionFormatMarkup": "Markdown",
   "question.markupPlaceholder": "Cuerpo (opcional). Una línea en blanco inicia un párrafo nuevo\np. ej., **negrita** *cursiva* [texto del enlace](https://example.com/)",
   "question.markupHint": "Compatible con: **negrita** / *cursiva* / [texto](https://…) / «- » para viñetas / «1. » para números / «## » para encabezados.\nHTML no es compatible (se muestra como texto sin formato). Los enlaces deben usar https.",
   "question.moveUp": "Subir",

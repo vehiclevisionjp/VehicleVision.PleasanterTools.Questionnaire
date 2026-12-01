@@ -722,7 +722,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'question.descriptionPlaceholder': '补充说明（可选）',
   'question.descriptionFormat': '说明文字格式',
   'question.descriptionFormatPlain': '纯文本（仅换行）',
-  'question.descriptionFormatMarkup': '标记语法',
+  'question.descriptionFormatMarkup': 'Markdown',
   'question.markupPlaceholder': '正文（可选）。空行会分隔段落\n例如：**粗体** *斜体* [链接文字](https://example.com/)',
   'question.markupHint':
     '支持以下格式：**粗体** / *斜体* / [文字](https://…) / 行首使用“- ”创建项目符号列表 / 行首使用“1. ”创建编号列表 / 行首使用“## ”创建标题。\n不支持 HTML（将直接显示为文本）。链接只能使用 https。',

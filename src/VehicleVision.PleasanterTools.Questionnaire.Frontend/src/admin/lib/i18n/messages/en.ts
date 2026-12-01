@@ -817,7 +817,7 @@ export const en: Record<MessageKey, string> = {
   'question.descriptionPlaceholder': 'Note (optional)',
   'question.descriptionFormat': 'Description style',
   'question.descriptionFormatPlain': 'Plain (line breaks only)',
-  'question.descriptionFormatMarkup': 'Markup',
+  'question.descriptionFormatMarkup': 'Markdown',
   'question.markupPlaceholder':
     'Body (optional). A blank line starts a new paragraph\ne.g. **bold** *italic* [link text](https://example.com/)',
   'question.markupHint':

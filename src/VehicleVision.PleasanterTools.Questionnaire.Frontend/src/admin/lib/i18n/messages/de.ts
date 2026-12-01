@@ -611,7 +611,7 @@ export const de: Partial<Record<MessageKey, string>> = {
   "question.descriptionPlaceholder": "Anmerkung (fakultativ)",
   "question.descriptionFormat": "Beschreibungsstil",
   "question.descriptionFormatPlain": "Plain (line breaks only)",
-  "question.descriptionFormatMarkup": "Markup",
+  "question.descriptionFormatMarkup": "Markdown",
   "question.markupPlaceholder": "Körper (fakultativ). Eine leere Linie beginnt einen neuen Absatz\nz. B. **bold** *italic* [Linktext](https://example.com/)",
   "question.markupHint": "Unterstützt: **bold** / *italic* / [text](https://...) / \"- \" für Kugeln / \"1. \" für Zahlen / \"## \" für Überschriften.\nHTML wird nicht unterstützt (es erscheint als Klartext). Links müssen https verwenden.",
   "question.moveUp": "Aufwärtsbewegung",

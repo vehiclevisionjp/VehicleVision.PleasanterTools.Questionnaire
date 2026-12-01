@@ -1039,7 +1039,14 @@
       {/if}
       <h1>{text(definition.title, language, definition.fallbackLanguage)}</h1>
       {#if definition.description}
-        <p class="lead">{text(definition.description, language, definition.fallbackLanguage)}</p>
+        {@const description = noteBlocks(
+          definition.descriptionBlocks, language, definition.fallbackLanguage,
+        )}
+        {#if description.length > 0}
+          <div class="lead"><NoteContent blocks={description} /></div>
+        {:else}
+          <p class="lead">{text(definition.description, language, definition.fallbackLanguage)}</p>
+        {/if}
       {/if}
 
       {#if definition.showProgress && steps.length > 1}

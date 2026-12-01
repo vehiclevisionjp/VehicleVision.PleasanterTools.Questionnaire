@@ -732,7 +732,7 @@ export const ja = {
   'editor.title': '題名',
   'editor.description': '説明（任意）',
   'editor.confirmationMessage': '送信後に表示するメッセージ（任意）',
-  'editor.confirmationMarkupHint': '説明文と同じ記法を使えます。画像やリンクには、下で発行した asset: 記法を貼り付けてください。',
+  'editor.confirmationMarkupHint': '説明と送信後メッセージには Markdown（見出し・箇条書き・太字・リンク）を使えます。送信後メッセージの配布物には、下で発行した asset: を使えます。',
   'editor.assetTicketExpiration': '配布ファイルの配り方',
   'editor.assetTicketCompletedOnly': '完了したときだけ',
   'editor.assetTicketCompletedOnlyWarning':
@@ -805,7 +805,7 @@ export const ja = {
   'question.descriptionPlaceholder': '補足（任意）',
   'question.descriptionFormat': '説明文の書き方',
   'question.descriptionFormatPlain': 'プレーン（改行のみ）',
-  'question.descriptionFormatMarkup': '記法',
+  'question.descriptionFormatMarkup': 'Markdown',
   'question.markupPlaceholder': '本文（任意）。空行で段落が分かれます\n例: **太字** *斜体* [リンクの文字](https://example.com/)',
   'question.markupHint':
     '使える書き方: **太字** / *斜体* / [文字](https://…) / 行頭の「- 」で箇条書き / 行頭の「1. 」で番号付き / 行頭の「## 」で見出し。\nHTML は使用できません（そのまま文字として表示されます）。リンクは https のみ使用できます。',
