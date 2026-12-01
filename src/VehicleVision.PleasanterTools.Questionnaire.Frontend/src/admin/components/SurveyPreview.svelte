@@ -26,6 +26,7 @@
   /** 1 度に読んでもらう記法の上限。**サーバ側の上限と揃える。** */
   const MAX_NOTE_PREVIEWS = 100;
   const CONFIRMATION_NOTE_ID = '__confirmation__';
+  const DESCRIPTION_NOTE_ID = '__survey_description__';
 
   /** 打鍵が止まるのを待つ時間（ミリ秒）。 */
   const NOTE_PREVIEW_DELAY_MS = 300;
@@ -125,6 +126,9 @@
   /** 読んでもらう記法の一覧。**言語ごとに 1 件。** */
   const noteSources = $derived(
     [
+      ...Object.entries(definition.description ?? {})
+        .filter(([, markup]) => markup !== '')
+        .map(([language, markup]) => ({ noteId: DESCRIPTION_NOTE_ID, language, markup })),
       ...Object.entries(definition.confirmationMessage ?? {})
         .filter(([, markup]) => markup !== '')
         .map(([language, markup]) => ({
@@ -394,9 +398,14 @@
       {/if}
       <h2>{text(definition.title, language, definition.fallbackLanguage)}</h2>
       {#if definition.description}
-        <p class="lead">
-          {text(definition.description, language, definition.fallbackLanguage)}
-        </p>
+        {@const description = noteBlocks(
+          parsedNotes[DESCRIPTION_NOTE_ID] ?? null, language, definition.fallbackLanguage,
+        )}
+        {#if description.length > 0}
+          <div class="lead"><NoteContent blocks={description} /></div>
+        {:else}
+          <p class="lead">{text(definition.description, language, definition.fallbackLanguage)}</p>
+        {/if}
       {/if}
     {/if}
 
