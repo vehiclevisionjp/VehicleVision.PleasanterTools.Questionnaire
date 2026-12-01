@@ -1355,6 +1355,7 @@ export const ja = {
   'autoReply.conditionQuestion': '追記の条件に使う設問',
   'autoReply.conditionChoice': '追記する選択肢',
   'autoReply.conditionText': '条件に一致したときの追記（プレーンテキスト）',
+  'autoReply.conditionOtherwiseText': '条件に一致しないときの追記（任意・プレーンテキスト）',
   'autoReply.conditionTest': 'プレビューと試し送信で条件に一致させる',
   'autoReply.problem.ConditionalBodyInvalid': '自動返信の追記に使う選択肢と本文を設定してください。',
   'autoReply.bodyHint': '書式は付けられません。文字だけが送られます。',

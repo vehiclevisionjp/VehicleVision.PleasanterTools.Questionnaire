@@ -139,6 +139,7 @@ public class AutoReplyTestMailerTests
     public async Task 選択条件に応じた試しメールを本人宛てに積む(bool match)
     {
         const string link = "https://example.test/register";
+        const string venue = "会場参加の方へ";
         var (mailer, outbox, protector) = Create();
         var survey = Definition();
         var page = survey.Pages[0];
@@ -146,7 +147,10 @@ public class AutoReplyTestMailerTests
         {
             AutoReply = survey.AutoReply! with
             {
-                ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link)),
+                ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link))
+                {
+                    OtherwiseText = LocalizedText.Japanese(venue),
+                },
             },
             Pages = [page with { Questions = [.. page.Questions, new Question
             {
@@ -169,6 +173,7 @@ public class AutoReplyTestMailerTests
         Assert.NotNull(protector.Protected);
         Assert.Equal("admin@example.test", protector.Protected.ToAddress);
         Assert.Equal(match, protector.Protected.Body.Contains(link, StringComparison.Ordinal));
+        Assert.Equal(!match, protector.Protected.Body.Contains(venue, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1402,6 +1402,7 @@ export const en: Record<MessageKey, string> = {
   'autoReply.conditionQuestion': 'Question for conditional text',
   'autoReply.conditionChoice': 'Choice that includes the text',
   'autoReply.conditionText': 'Text to append on a match (plain text)',
+  'autoReply.conditionOtherwiseText': 'Additional text when the condition does not match (optional, plain text)',
   'autoReply.conditionTest': 'Match the condition in preview and test emails',
   'autoReply.problem.ConditionalBodyInvalid': 'Select a valid choice and enter the conditional text.',
   'autoReply.bodyHint': 'No formatting. Plain text only.',

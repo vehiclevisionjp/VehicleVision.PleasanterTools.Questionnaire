@@ -1101,6 +1101,7 @@ export const vi: Partial<Record<MessageKey, string>> = {
   "autoReply.conditionQuestion": "Câu hỏi cho nội dung có điều kiện",
   "autoReply.conditionChoice": "Lựa chọn để thêm nội dung",
   "autoReply.conditionText": "Nội dung thêm khi khớp (văn bản thuần)",
+  'autoReply.conditionOtherwiseText': 'Nội dung bổ sung khi không khớp điều kiện (không bắt buộc, văn bản thuần)',
   "autoReply.conditionTest": "Khớp điều kiện trong bản xem trước và email thử",
   "autoReply.problem.ConditionalBodyInvalid": "Chọn một phương án hợp lệ và nhập nội dung bổ sung.",
   "autoReply.bodyHint": "Không có định dạng. Chỉ văn bản thuần túy.",
