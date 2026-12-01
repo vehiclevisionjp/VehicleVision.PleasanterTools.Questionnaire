@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MermaidDiagram from './MermaidDiagram.svelte';
   import type { NoteBlock } from '../lib/types';
   import { headingLevel, renderableBlocks, renderableInlines } from '../lib/note';
 
@@ -18,7 +19,9 @@
 
 {#each visible as block, index (index)}
   {@const inlines = renderableInlines(block.inlines)}
-  {#if block.kind === 'Heading'}
+  {#if block.kind === 'Mermaid' && block.diagram}
+    <MermaidDiagram source={block.diagram} />
+  {:else if block.kind === 'Heading'}
     {@const level = headingLevel(block.level)}
     <!-- **深さは 2 〜 4 に収める。** 題名（h1）と並ばせない -->
     {#if level === 2}

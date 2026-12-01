@@ -7,6 +7,7 @@ const RENDERABLE_KINDS: readonly NoteBlockKind[] = [
   'Heading',
   'BulletList',
   'NumberedList',
+  'Mermaid',
 ];
 
 /** 見出しの深さの下限。**アンケートの題名より下へ置く。** */

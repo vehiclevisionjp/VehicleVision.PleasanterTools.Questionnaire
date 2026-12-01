@@ -20,6 +20,9 @@ public enum NoteBlockKind
 
     /// <summary>番号の付く箇条書き。</summary>
     NumberedList,
+
+    /// <summary>Mermaid の図。本文には元のテキストだけを持つ。</summary>
+    Mermaid,
 }
 
 /// <summary>説明文ブロックの文字装飾の種類。</summary>
@@ -115,6 +118,9 @@ public sealed record NoteBlock(
     ImmutableArray<NoteListItem> Items,
     int Level = 0)
 {
+    /// <summary>Mermaid ブロックの原文。</summary>
+    public string? Diagram { get; init; }
+
     /// <summary>見出しの深さの下限。</summary>
     /// <remarks>
     /// **<c>h1</c> は使わない。** 回答画面ではアンケートの題名が最上位で、
