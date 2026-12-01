@@ -1214,6 +1214,7 @@ export const de: Partial<Record<MessageKey, string>> = {
   "settings.proofOfWorkHint": "Der Browser des Befragten löst ein kurzes Rätsel, das die Kosten für massenhafte automatisierte Einreichungen erhöht. Halten Sie es für Umfragen offen für die Öffentlichkeit. Sie können es für interne Umfragen ausschalten, bei denen nur die Personen, denen Sie gesagt haben, die URL kennen.",
   "settings.proofOfWorkKeepsOthers": "Durch das Ausschalten bleibt das Einreichticket, die Mindestzeit vor dem Einreichen und das Honeypot-Feld in Kraft.",
   "pageButtons.title": "Schaltflächen am Seitenende",
+  'pageButtons.navigationLabel': 'Schaltflächenbeschriftung (optional)',
   "pageButtons.hint": "Nicht konfigurierte Schaltflächen bleiben immer sichtbar und aktiv.",
   "pageButtons.previous": "Zurück",
   "pageButtons.next": "Weiter",

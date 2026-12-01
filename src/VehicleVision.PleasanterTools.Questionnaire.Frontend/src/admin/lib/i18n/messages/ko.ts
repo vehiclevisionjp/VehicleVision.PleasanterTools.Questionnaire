@@ -1280,6 +1280,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
   'autoReply.fromNameAcsNote':
     '전송에 Azure Communication Services를 사용하는 경우 표시 이름은 여기서 변경되지 않습니다. Azure 측 MailFrom 주소에 등록한 표시 이름이 사용됩니다.',
   'pageButtons.title': '페이지 하단 버튼',
+  'pageButtons.navigationLabel': '버튼 문구(선택 사항)',
   'pageButtons.hint': '설정하지 않은 버튼은 항상 표시되고 사용할 수 있습니다.',
   'pageButtons.previous': '이전',
   'pageButtons.next': '다음',

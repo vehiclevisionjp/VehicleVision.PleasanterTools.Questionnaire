@@ -1186,7 +1186,7 @@
               class="secondary"
               onclick={goBack}
               disabled={!buttonEnabled(currentPage.buttons?.previous)}
-            >{t('form.back')}</button>
+            >{text(currentPage.buttons?.previous?.label, language, definition.fallbackLanguage).trim() || t('form.back')}</button>
             {#if !buttonEnabled(currentPage.buttons?.previous)}
               <span class="disabled-reason">{t('form.buttonDisabled')}</span>
             {/if}
@@ -1230,7 +1230,7 @@
               type="button"
               onclick={goNext}
               disabled={!buttonEnabled(currentPage.buttons?.next)}
-            >{t('form.next')}</button>
+            >{text(currentPage.buttons?.next?.label, language, definition.fallbackLanguage).trim() || t('form.next')}</button>
             {#if !buttonEnabled(currentPage.buttons?.next)}
               <span class="disabled-reason">{t('form.buttonDisabled')}</span>
             {/if}

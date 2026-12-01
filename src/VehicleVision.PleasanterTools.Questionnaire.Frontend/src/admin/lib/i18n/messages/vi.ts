@@ -1214,6 +1214,7 @@ export const vi: Partial<Record<MessageKey, string>> = {
   "settings.proofOfWorkHint": "Trình duyệt của người trả lời giải một câu đố ngắn, điều này làm tăng chi phí gửi hàng loạt tự động. Giữ nó cho các cuộc khảo sát mở cho công chúng. Bạn có thể tắt tính năng này đối với các khảo sát nội bộ mà chỉ những người bạn kể mới biết URL.",
   "settings.proofOfWorkKeepsOthers": "Việc tắt nó sẽ giữ lại phiếu gửi, thời gian tối thiểu trước khi gửi và trường honeypot có hiệu lực.",
   "pageButtons.title": "Nút ở cuối trang",
+  'pageButtons.navigationLabel': 'Nhãn nút (không bắt buộc)',
   "pageButtons.hint": "Các nút chưa cấu hình luôn hiển thị và được bật.",
   "pageButtons.previous": "Trước",
   "pageButtons.next": "Tiếp",

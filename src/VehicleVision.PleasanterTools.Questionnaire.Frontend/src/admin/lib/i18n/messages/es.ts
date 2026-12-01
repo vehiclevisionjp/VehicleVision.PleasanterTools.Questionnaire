@@ -1280,6 +1280,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "settings.proofOfWorkHint": "El navegador del encuestado resuelve un breve acertijo, lo que aumenta el coste de los envíos automatizados masivos. Manténgalo activado en encuestas abiertas al público. Puede desactivarlo en encuestas internas cuya URL solo conozcan las personas autorizadas.",
   "settings.proofOfWorkKeepsOthers": "Aunque se desactive, seguirán vigentes el ticket de envío, el tiempo mínimo antes del envío y el campo señuelo.",
   "pageButtons.title": "Botones al pie de la página",
+  'pageButtons.navigationLabel': 'Etiqueta del botón (opcional)',
   "pageButtons.hint": "Los botones no configurados permanecen siempre visibles y habilitados.",
   "pageButtons.previous": "Anterior",
   "pageButtons.next": "Siguiente",
