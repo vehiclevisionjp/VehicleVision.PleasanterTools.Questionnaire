@@ -1,9 +1,13 @@
-using System.Text;
-using System.Text.Json;
+using VehicleVision.PleasanterTools.Core.Security;
+using CoreSecretKeyCommand = VehicleVision.PleasanterTools.Core.Security.SecretKeyCommand;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
 /// <summary>DB や Web サーバーを起動せず、運用者用の秘密鍵を生成する。</summary>
+/// <remarks>
+/// 鍵の生成とファイルの書き出しは Core.Security の <c>SecretKeyCommand</c>・<c>SecretKeyFile</c> が持つ（Issue #1102）。
+/// ここには引数の読み取りと、終了コードへの対応だけを残す。
+/// </remarks>
 public static class SecretKeyCommand
 {
     public static int Run(string[] args, TextWriter output, TextWriter error)
@@ -14,8 +18,7 @@ public static class SecretKeyCommand
 
         if (args is ["--generate-secret-key"])
         {
-            output.WriteLine(SecretProtector.GenerateKey());
-            return 0;
+            return CoreSecretKeyCommand.Run(null, output, error) ? 0 : 1;
         }
 
         if (args is not ["--generate-secret-key", "--output", var path]
@@ -25,41 +28,7 @@ public static class SecretKeyCommand
             return 1;
         }
 
-        try
-        {
-            var destination = Path.GetFullPath(path);
-            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            var options = new FileStreamOptions
-            {
-                Mode = FileMode.CreateNew,
-                Access = FileAccess.Write,
-                Share = FileShare.None,
-            };
-            if (!OperatingSystem.IsWindows())
-            {
-                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            }
-
-            // CreateNew により、既存の鍵や他の設定、同時生成されたファイルを上書きしない。
-            using (var stream = new FileStream(destination, options))
-            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
-            {
-                var json = JsonSerializer.Serialize(new Dictionary<string, string>
-                {
-                    ["SecretKey"] = SecretProtector.GenerateKey(),
-                });
-                writer.WriteLine(json);
-            }
-
-            // ファイルへ保存した鍵は端末・ログへ出さない。
-            output.WriteLine("Secret key saved. Keep this file private and back it up. Existing files are never overwritten.");
-            return 0;
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-            or ArgumentException or NotSupportedException)
-        {
-            error.WriteLine("Could not create the secret key file. Check the path and permissions; existing files are never overwritten.");
-            return 1;
-        }
+        // 既存のファイルは、鍵の有無・他の設定にかかわらず上書きしない（CreateNew）
+        return CoreSecretKeyCommand.Run(path, output, error, mode: SecretKeyFileMode.CreateNew) ? 0 : 1;
     }
 }

@@ -39,7 +39,7 @@ public sealed class SecretKeyCommandTests : IDisposable
         var key = configuration["QUESTIONNAIRE_SECRET_KEY"]!;
         Assert.Equal(32, SecretProtector.DecodeKey(key).Length);
         var protector = new SecretProtector(key);
-        Assert.Equal("test", protector.Unprotect(protector.Protect("test")));
+        Assert.Equal("test", protector.Unprotect(protector.Protect("test", "ctx"), "ctx"));
         Assert.DoesNotContain(key, output.ToString());
         Assert.Empty(error.ToString());
         if (!OperatingSystem.IsWindows())

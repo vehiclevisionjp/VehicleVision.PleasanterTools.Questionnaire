@@ -64,6 +64,47 @@ public class AutoReplyComposerTests
         AutoReplySettings? settings, ResponsePayload payload, string? language = "ja") =>
         AutoReplyComposer.Compose(Definition(settings), payload, language);
 
+    [Theory]
+    [InlineData("online", true)]
+    [InlineData("venue", false)]
+    [InlineData(null, false)]
+    [InlineData("ONLINE", false)]
+    public void 指定した回答だけに案内を追加する(string? choice, bool includesLink)
+    {
+        const string link = "https://example.test/register";
+        var settings = Enabled with
+        {
+            ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link)),
+        };
+        var definition = Definition(settings) with
+        {
+            Pages = [new Page
+            {
+                PageId = "p1",
+                Questions = [Email(), new Question
+                {
+                    QuestionId = "attendance",
+                    Type = QuestionType.Radio,
+                    Title = LocalizedText.Japanese("参加方法"),
+                    Choices =
+                    [
+                        new Choice("online", LocalizedText.Japanese("オンライン")),
+                        new Choice("venue", LocalizedText.Japanese("会場")),
+                    ],
+                }],
+            }],
+        };
+        var payload = choice is null
+            ? Payload(Answer("mail", "a@example.test"))
+            : Payload(Answer("mail", "a@example.test"), Answer("attendance", choice));
+
+        var mail = AutoReplyComposer.Compose(definition, payload, "ja");
+
+        Assert.NotNull(mail);
+        Assert.Equal(includesLink ? $"受け付けました。{Environment.NewLine}{Environment.NewLine}{link}" :
+            "受け付けました。", mail.Body);
+    }
+
     [Fact]
     public void 設定していなければ送らない()
     {

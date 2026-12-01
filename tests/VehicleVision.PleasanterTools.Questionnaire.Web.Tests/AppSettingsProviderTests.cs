@@ -453,7 +453,8 @@ public class AppSettingsProviderTests
         Assert.NotNull(store.SavedRecord);
         Assert.True(store.SavedRecord.IsSecret);
         Assert.DoesNotContain("secret-api-key", store.SavedRecord.Value, StringComparison.Ordinal);
-        Assert.Equal("secret-api-key", Protector.Unprotect(store.SavedRecord.Value));
+        Assert.Equal("secret-api-key", Protector.Unprotect(
+            store.SavedRecord.Value, SecretContexts.AppSetting(AppSettingsProvider.PleasanterApiKeyKey)));
 
         var saveCount = store.SaveCount;
         var snapshot = await provider.SaveAsync(

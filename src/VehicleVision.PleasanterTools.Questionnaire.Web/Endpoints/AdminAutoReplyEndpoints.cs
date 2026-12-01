@@ -9,7 +9,8 @@ using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Endpoints;
 
-public sealed record AutoReplyPreviewRequest(SurveyDefinition Definition, string? Language);
+public sealed record AutoReplyPreviewRequest(
+    SurveyDefinition Definition, string? Language, bool MatchConditionalBody = false);
 
 public sealed record AutoReplyPreviewResponse(
     string FromAddress,
@@ -52,7 +53,8 @@ public static class AdminAutoReplyEndpoints
                 request.Language,
                 options,
                 pleasanter,
-                timeProvider.GetUtcNow());
+                timeProvider.GetUtcNow(),
+                request.MatchConditionalBody);
             return Results.Ok(response);
         });
 
@@ -69,7 +71,8 @@ public static class AdminAutoReplyEndpoints
                 request.Definition,
                 request.Language,
                 principal.Identity?.Name,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                request.MatchConditionalBody).ConfigureAwait(false);
 
             return outcome switch
             {
@@ -104,7 +107,8 @@ public static class AdminAutoReplyEndpoints
         string? language,
         MailOptions options,
         PleasanterOptions pleasanter,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool matchConditionalBody = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(options);
@@ -152,7 +156,7 @@ public static class AdminAutoReplyEndpoints
 
         var mail = AutoReplyComposer.Compose(
             definition,
-            SamplePayload(definition, language),
+            SamplePayload(definition, language, matchConditionalBody),
             language,
             displayNow,
             values);
@@ -170,8 +174,11 @@ public static class AdminAutoReplyEndpoints
             unknown);
     }
 
-    private static ResponsePayload SamplePayload(SurveyDefinition definition, string? language)
+    private static ResponsePayload SamplePayload(
+        SurveyDefinition definition, string? language, bool matchConditionalBody)
     {
+        var conditional = definition.AutoReply?.ConditionalBody;
+        var conditionQuestion = conditional?.FindQuestion(definition);
         var answers = definition.AllQuestions
             .Where(question => !question.IsDisplayOnly)
             .Select(question =>
@@ -182,6 +189,16 @@ public static class AdminAutoReplyEndpoints
                     StringComparison.Ordinal))
                 {
                     return new PayloadAnswer(question.QuestionId, [PreviewAddress]);
+                }
+
+                if (conditional is not null && question.QuestionId == conditionQuestion?.QuestionId)
+                {
+                    var choice = matchConditionalBody
+                        ? conditional.ChoiceValue
+                        : question.Choices.FirstOrDefault(item =>
+                            !item.IsOther && !string.Equals(
+                                item.Value, conditional.ChoiceValue, StringComparison.Ordinal))?.Value;
+                    return new PayloadAnswer(question.QuestionId, choice is null ? [] : [choice]);
                 }
 
                 var value = string.Equals(language, "en", StringComparison.OrdinalIgnoreCase)

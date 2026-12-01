@@ -87,7 +87,7 @@ public class AdminPasswordSignInOptionsTests
     [Fact]
     public void 生成したトークンを救済トークンとして受け入れる()
     {
-        var token = SecretProtector.GenerateToken();
+        var token = SecretTokens.GenerateToken();
 
         var options = AdminPasswordSignInOptions.FromConfiguration(
             Configuration(rescueToken: token));

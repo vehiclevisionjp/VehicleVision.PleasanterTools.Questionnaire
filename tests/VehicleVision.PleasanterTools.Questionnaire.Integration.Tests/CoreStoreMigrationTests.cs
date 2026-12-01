@@ -527,7 +527,13 @@ public class CoreStoreMigrationTests
 
     private static readonly PasswordHasher Hasher = new();
 
-    private static readonly SecretProtector LegacyProtector = new(SecretProtector.GenerateKey());
+    // 移行前の自前の SecretProtector が書いた v1$（文脈なし）の暗号文。鍵は 0x00〜0x1F の 32 バイト（固定ベクトル）。
+    // Core.Security は v1$ を書けないので、移行前の実装で作った文字列を直書きする（Issue #1102）
+    private const string LegacyKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+    private const string LegacyTotpCipher = "v1$++iyb/rqQ65mpplt$KMURXeUq0WLvbB32FbfHlA==$TlFPuyrKzUjcfjavzzu0zw==";
+
+    private static readonly SecretProtector LegacyProtector = new(LegacyKey);
 
     private static string RecoveryHash(string code) => Hasher.Hash(RecoveryCode.Normalize(code));
 
@@ -556,7 +562,7 @@ public class CoreStoreMigrationTests
             Hash = Hasher.Hash("pw-A"),
             Role = 1,
             Disabled = false,
-            Secret = (string?)LegacyProtector.Protect(TotpSecret),
+            Secret = LegacyTotpCipher,
             TotpAt = (DateTime?)now,
             LastLogin = (DateTime?)now.AddDays(-1),
             Now = now,

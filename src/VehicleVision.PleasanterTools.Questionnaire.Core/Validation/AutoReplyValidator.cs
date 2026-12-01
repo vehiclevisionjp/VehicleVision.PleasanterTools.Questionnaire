@@ -42,6 +42,9 @@ public enum AutoReplyProblemCode
 
     /// <summary>メールで渡せる配布物が無いため、配布リンクのキーワードを使えない。</summary>
     AssetsUrlKeywordUnavailable,
+
+    /// <summary>条件付き追記の選択肢または本文が無効。</summary>
+    ConditionalBodyInvalid,
 }
 
 /// <summary>自動返信の設定の不備 1 件。</summary>
@@ -105,6 +108,12 @@ public static class AutoReplyValidator
         if (IsBlank(settings.Body))
         {
             problems.Add(new AutoReplyProblem(AutoReplyProblemCode.BodyMissing));
+        }
+
+        if (settings.ConditionalBody is { } conditional
+            && (conditional.FindQuestion(definition) is null || IsBlank(conditional.Text)))
+        {
+            problems.Add(new AutoReplyProblem(AutoReplyProblemCode.ConditionalBodyInvalid));
         }
 
         if (ContainsNewLine(settings.FromName))

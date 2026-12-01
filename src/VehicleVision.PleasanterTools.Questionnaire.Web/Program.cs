@@ -33,7 +33,7 @@ if (args.Contains("--generate-secret-key"))
 
 if (args.Contains("--generate-token"))
 {
-    Console.WriteLine(SecretProtector.GenerateToken());
+    Console.WriteLine(SecretTokens.GenerateToken());
     return;
 }
 

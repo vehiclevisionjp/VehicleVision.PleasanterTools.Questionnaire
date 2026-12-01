@@ -98,7 +98,7 @@
     testSending = true;
     testResult = '';
     testFailed = false;
-    const result = await sendAutoReplyTest({ ...definition, autoReply }, editing);
+    const result = await sendAutoReplyTest({ ...definition, autoReply }, editing, !!condition && matchCondition);
     testSending = false;
     if (result.ok) {
       testResult = t('autoReply.testQueued', { recipient: testRecipient });
@@ -120,12 +120,25 @@
     questions.filter((question) => question.type === 'Text' && question.settings?.format === 'Email'),
   );
 
+  const conditionQuestions = $derived(questions.filter((question) =>
+    (question.type === 'Radio' || question.type === 'Dropdown') &&
+    question.choices?.some((choice) => !choice.isOther && choice.value.trim()),
+  ));
+  const condition = $derived(autoReply?.conditionalBody);
+  const conditionChoices = $derived(
+    conditionQuestions.find((question) => question.questionId === condition?.questionId)
+      ?.choices?.filter((choice) => !choice.isOther && choice.value.trim()) ?? [],
+  );
+  let matchCondition = $state(false);
+
   const enabled = $derived(autoReply?.enabled ?? false);
   const usesEditLink = $derived(
     usesKeyword('editUrl') || usesKeyword('editUrlExpiresAt'),
   );
   const previewSource = $derived(
-    enabled ? JSON.stringify({ definition: { ...definition, autoReply }, language: editing }) : '',
+    enabled ? JSON.stringify({
+      definition: { ...definition, autoReply }, language: editing, match: !!condition && matchCondition,
+    }) : '',
   );
 
   $effect(() => {
@@ -140,8 +153,9 @@
       const request = JSON.parse(source) as {
         definition: SurveyDefinition;
         language: Language;
+        match: boolean;
       };
-      const result = await previewAutoReply(request.definition, request.language);
+      const result = await previewAutoReply(request.definition, request.language, request.match);
       if (source !== previewSource) {return;}
 
       if (result.ok) {
@@ -348,6 +362,43 @@
       ></textarea>
     </label>
     <p class="hint">{t('autoReply.bodyHint')}</p>
+
+    <label>
+      {t('autoReply.conditionQuestion')}
+      <select value={condition?.questionId ?? ''} onchange={(event) => {
+        const questionId = event.currentTarget.value;
+        matchCondition = false;
+        update({ conditionalBody: questionId ? { ...condition, questionId, choiceValue: '' } : null });
+      }}>
+        <option value="">—</option>
+        {#each conditionQuestions as question (question.questionId)}
+          <option value={question.questionId}>{text(question.title, editing)}</option>
+        {/each}
+      </select>
+    </label>
+    {#if condition}
+      <label>
+        {t('autoReply.conditionChoice')}
+        <select value={condition.choiceValue} onchange={(event) =>
+          update({ conditionalBody: { ...condition, choiceValue: event.currentTarget.value } })}>
+          <option value="">—</option>
+          {#each conditionChoices as choice}
+            <option value={choice.value}>{text(choice.label, editing)}</option>
+          {/each}
+        </select>
+      </label>
+      <label>
+        {t('autoReply.conditionText')}
+        <textarea rows="4" value={text(condition.text, editing)} oninput={(event) =>
+          update({ conditionalBody: {
+            ...condition, text: withText(condition.text, event.currentTarget.value, editing),
+          } })}></textarea>
+      </label>
+      <label>
+        <input type="checkbox" bind:checked={matchCondition} />
+        {t('autoReply.conditionTest')}
+      </label>
+    {/if}
     <p class="hint">{t('autoReply.placeholders')}</p>
     <div class="keywords" aria-label={t('autoReply.keywordList')}>
       {#each KEYWORDS as keyword (keyword)}
