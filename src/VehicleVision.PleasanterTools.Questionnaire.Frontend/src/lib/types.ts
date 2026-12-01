@@ -227,7 +227,7 @@ export interface Page {
 }
 
 export interface PageButtonCondition {
-  label?: LocalizedText | null;
+  label?: LocalizedText;
   visibleWhen?: VisibilityCondition | null;
   enabledWhen?: VisibilityCondition | null;
 }
