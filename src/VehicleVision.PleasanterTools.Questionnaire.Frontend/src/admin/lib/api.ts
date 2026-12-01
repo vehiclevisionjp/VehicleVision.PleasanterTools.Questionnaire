@@ -1110,17 +1110,17 @@ export interface AutoReplyPreview {
 }
 
 /** 保存前の定義から、本番と同じ処理で自動返信を組み立てる（Issue #319）。 */
-export const previewAutoReply = (definition: SurveyDefinition, language: string) =>
+export const previewAutoReply = (definition: SurveyDefinition, language: string, matchConditionalBody = false) =>
   call<AutoReplyPreview>('/api/admin/auto-reply/preview', {
     method: 'POST',
-    json: { definition, language },
+    json: { definition, language, matchConditionalBody },
   });
 
 /** 保存前の定義を、ログイン中の管理者本人へ試し送信する（Issue #319）。 */
-export const sendAutoReplyTest = (definition: SurveyDefinition, language: string) =>
+export const sendAutoReplyTest = (definition: SurveyDefinition, language: string, matchConditionalBody = false) =>
   call<{ queued: boolean }>('/api/admin/auto-reply/test-send', {
     method: 'POST',
-    json: { definition, language },
+    json: { definition, language, matchConditionalBody },
   });
 
 // ---- ルックアップ（Issue #880） ----------------------------------------------

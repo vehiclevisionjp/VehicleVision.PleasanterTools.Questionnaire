@@ -47,7 +47,8 @@ public sealed class AutoReplyTestMailer(
         SurveyDefinition definition,
         string? language,
         string? loginId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool matchConditionalBody = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
@@ -69,7 +70,8 @@ public sealed class AutoReplyTestMailer(
                 language,
                 options,
                 pleasanter,
-                timeProvider.GetUtcNow());
+                timeProvider.GetUtcNow(),
+                matchConditionalBody);
             var mail = new OutgoingMail(
                 loginId,
                 ServerMessages.Get(ServerMessageKeys.AutoReplyTestSubjectPrefix, language)

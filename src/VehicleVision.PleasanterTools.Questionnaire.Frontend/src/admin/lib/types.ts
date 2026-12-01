@@ -363,6 +363,7 @@ export interface AutoReplySettings {
   subject?: LocalizedText;
   /** 本文。**平文。** 書式は持たない。 */
   body?: LocalizedText;
+  conditionalBody?: { questionId: string; choiceValue: string; text?: LocalizedText } | null;
   /** 差出人の表示名。**アドレスはサーバの全体設定から変えない。** */
   fromName?: LocalizedText;
   /** 返信先。未設定ならサーバの全体設定を使う。 */

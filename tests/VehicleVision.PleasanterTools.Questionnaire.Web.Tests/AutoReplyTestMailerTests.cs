@@ -133,6 +133,44 @@ public class AutoReplyTestMailerTests
         return (mailer, outbox, protector);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 選択条件に応じた試しメールを本人宛てに積む(bool match)
+    {
+        const string link = "https://example.test/register";
+        var (mailer, outbox, protector) = Create();
+        var survey = Definition();
+        var page = survey.Pages[0];
+        survey = survey with
+        {
+            AutoReply = survey.AutoReply! with
+            {
+                ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link)),
+            },
+            Pages = [page with { Questions = [.. page.Questions, new Question
+            {
+                QuestionId = "attendance",
+                Type = QuestionType.Dropdown,
+                Title = LocalizedText.Japanese("参加方法"),
+                Choices =
+                [
+                    new Choice("online", LocalizedText.Japanese("オンライン")),
+                    new Choice("venue", LocalizedText.Japanese("会場")),
+                ],
+            }] }],
+        };
+
+        var outcome = await mailer.TryEnqueueAsync(
+            survey, "ja", "admin@example.test", matchConditionalBody: match);
+
+        Assert.Equal(AutoReplyTestMailOutcome.Queued, outcome);
+        Assert.Single(outbox.Enqueued);
+        Assert.NotNull(protector.Protected);
+        Assert.Equal("admin@example.test", protector.Protected.ToAddress);
+        Assert.Equal(match, protector.Protected.Body.Contains(link, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ログインIDがメールアドレスなら専用の種類で送信待ちへ積む()
     {

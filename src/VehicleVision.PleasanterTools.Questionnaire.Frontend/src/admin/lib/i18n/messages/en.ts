@@ -1399,6 +1399,11 @@ export const en: Record<MessageKey, string> = {
   'autoReply.bccWarning':
     'Warning: The BCC recipient can see the respondent’s email address. If the body contains {{answers}}, the full answers are also delivered. One message is sent for every response.',
   'autoReply.body': 'Body',
+  'autoReply.conditionQuestion': 'Question for conditional text',
+  'autoReply.conditionChoice': 'Choice that includes the text',
+  'autoReply.conditionText': 'Text to append on a match (plain text)',
+  'autoReply.conditionTest': 'Match the condition in preview and test emails',
+  'autoReply.problem.ConditionalBodyInvalid': 'Select a valid choice and enter the conditional text.',
   'autoReply.bodyHint': 'No formatting. Plain text only.',
   'autoReply.placeholders':
     'Select a keyword to insert it at the cursor in the body. Content without a keyword is not added to the mail.',
