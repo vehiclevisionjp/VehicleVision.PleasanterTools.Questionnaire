@@ -22,6 +22,7 @@ export async function prepareBranchingSurvey(
   request: APIRequestContext,
   pleasanterSiteId: number,
   displayMode: 'Paged' | 'OneQuestionPerPage' = 'Paged',
+  showNextAtTop = false,
 ): Promise<{ surveyId: string; publicId: string }> {
   const created = await request.post('/api/admin/surveys', {
     data: { title: '分岐の見本', pleasanterSiteId },
@@ -48,6 +49,7 @@ export async function prepareBranchingSurvey(
       {
         pageId: 'page-1',
         title: { ja: 'ご利用について' },
+        buttons: showNextAtTop ? { showNextAtTop, next: { label: { ja: '参加登録へ' } } } : undefined,
         questions: [
           {
             questionId: 'q-use',

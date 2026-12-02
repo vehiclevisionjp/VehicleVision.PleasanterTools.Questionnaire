@@ -1550,7 +1550,8 @@ export const en: Record<MessageKey, string> = {
   'settings.proofOfWorkKeepsOthers':
     'Turning it off keeps the submission ticket, the minimum time before submitting, and the '
     + 'honeypot field in effect.',
-  'pageButtons.title': 'Buttons at the bottom of the page',
+  'pageButtons.title': 'Page buttons',
+  'pageButtons.showNextAtTop': 'Also show the Next button at the top of the page',
   'pageButtons.navigationLabel': 'Button label (optional)',
   'pageButtons.hint': 'Unconfigured buttons remain always visible and enabled.',
   'pageButtons.previous': 'Previous',
