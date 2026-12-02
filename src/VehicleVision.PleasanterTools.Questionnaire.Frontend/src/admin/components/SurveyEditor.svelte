@@ -1650,6 +1650,14 @@
       <details class="page-buttons">
         <summary>{t('pageButtons.title')}</summary>
         <p class="hint">{t('pageButtons.hint')}</p>
+        <label>
+          <input
+            type="checkbox"
+            checked={page.buttons?.showNextAtTop ?? false}
+            onchange={(event) => updatePageButtons(pageIndex, { showNextAtTop: event.currentTarget.checked })}
+          />
+          {t('pageButtons.showNextAtTop')}
+        </label>
 
 
         {#each standardButtonKinds as kind (kind)}

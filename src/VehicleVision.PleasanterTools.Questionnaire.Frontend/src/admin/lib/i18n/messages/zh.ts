@@ -1392,7 +1392,8 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'settings.proofOfWorkHint':
     '答题者的浏览器会完成一个简短的计算挑战，以提高自动批量提交的成本。面向公众开放的问卷建议保持启用；如果是仅向特定人员提供 URL 的内部问卷，则可以关闭。',
   'settings.proofOfWorkKeepsOthers': '关闭后，提交票据、提交前最短等待时间和蜜罐字段仍然有效。',
-  'pageButtons.title': '页面底部按钮',
+  'pageButtons.title': '页面按钮',
+  'pageButtons.showNextAtTop': '在页面顶部也显示下一步按钮',
   'pageButtons.navigationLabel': '按钮文案（可选）',
   'pageButtons.hint': '未设置的按钮将始终显示并可用。',
   'pageButtons.previous': '上一步',
