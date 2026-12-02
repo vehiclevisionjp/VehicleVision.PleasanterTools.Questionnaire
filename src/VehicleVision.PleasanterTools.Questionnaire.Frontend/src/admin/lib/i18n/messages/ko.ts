@@ -1149,6 +1149,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
   'autoReply.conditionQuestion': '조건부 문구를 위한 질문',
   'autoReply.conditionChoice': '문구를 추가할 선택지',
   'autoReply.conditionText': '조건에 일치할 때 추가할 문구(일반 텍스트)',
+  'autoReply.conditionOtherwiseText': '조건과 일치하지 않을 때의 추가 문구(선택 사항, 일반 텍스트)',
   'autoReply.conditionTest': '미리보기와 시험 메일에서 조건 일치',
   'autoReply.problem.ConditionalBodyInvalid': '유효한 선택지를 고르고 추가 문구를 입력하세요.',
   'autoReply.bodyHint': '서식을 지정할 수 없습니다. 문자만 전송됩니다.',

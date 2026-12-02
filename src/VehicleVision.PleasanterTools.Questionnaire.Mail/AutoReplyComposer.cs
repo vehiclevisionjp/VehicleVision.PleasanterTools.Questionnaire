@@ -73,17 +73,20 @@ public static class AutoReplyComposer
             filledAt,
             values);
 
-        if (settings.ConditionalBody is { } conditional
-            && conditional.FindQuestion(definition) is not null
-            && payload.Answers.FirstOrDefault(answer =>
-                string.Equals(answer.QuestionId, conditional.QuestionId, StringComparison.Ordinal)) is { } selected
-            && !selected.Values.IsDefaultOrEmpty
-            && selected.Values.Length == 1
-            && string.Equals(selected.Values[0], conditional.ChoiceValue, StringComparison.Ordinal)
-            && conditional.Text?.Get(language, definition.FallbackLanguage) is { } extra
-            && !string.IsNullOrWhiteSpace(extra))
+        if (settings.ConditionalBody is { } conditional && conditional.FindQuestion(definition) is not null)
         {
-            body = string.Concat(body.TrimEnd(), Environment.NewLine, Environment.NewLine, extra);
+            var selected = payload.Answers.FirstOrDefault(answer =>
+                string.Equals(answer.QuestionId, conditional.QuestionId, StringComparison.Ordinal));
+            var matches = selected is not null
+                && !selected.Values.IsDefaultOrEmpty
+                && selected.Values.Length == 1
+                && string.Equals(selected.Values[0], conditional.ChoiceValue, StringComparison.Ordinal);
+            var extra = (matches ? conditional.Text : conditional.OtherwiseText)
+                ?.Get(language, definition.FallbackLanguage);
+            if (!string.IsNullOrWhiteSpace(extra))
+            {
+                body = string.Concat(body.TrimEnd(), Environment.NewLine, Environment.NewLine, extra);
+            }
         }
 
         return new OutgoingMail(

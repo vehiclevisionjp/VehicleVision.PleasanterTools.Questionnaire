@@ -65,16 +65,22 @@ public class AutoReplyComposerTests
         AutoReplyComposer.Compose(Definition(settings), payload, language);
 
     [Theory]
-    [InlineData("online", true)]
-    [InlineData("venue", false)]
-    [InlineData(null, false)]
-    [InlineData("ONLINE", false)]
-    public void 指定した回答だけに案内を追加する(string? choice, bool includesLink)
+    [InlineData("online", true, true)]
+    [InlineData("venue", false, true)]
+    [InlineData(null, false, true)]
+    [InlineData("ONLINE", false, true)]
+    [InlineData("venue", false, false)]
+    public void 選択条件の一致に応じて一方の案内だけを追加する(
+        string? choice, bool includesLink, bool hasOtherwiseText)
     {
         const string link = "https://example.test/register";
+        const string venue = "会場参加の方へ";
         var settings = Enabled with
         {
-            ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link)),
+            ConditionalBody = new("attendance", "online", LocalizedText.Japanese(link))
+            {
+                OtherwiseText = hasOtherwiseText ? LocalizedText.Japanese(venue) : null,
+            },
         };
         var definition = Definition(settings) with
         {
@@ -101,8 +107,13 @@ public class AutoReplyComposerTests
         var mail = AutoReplyComposer.Compose(definition, payload, "ja");
 
         Assert.NotNull(mail);
-        Assert.Equal(includesLink ? $"受け付けました。{Environment.NewLine}{Environment.NewLine}{link}" :
-            "受け付けました。", mail.Body);
+        var expected = "受け付けました。";
+        if (includesLink || hasOtherwiseText)
+        {
+            expected += Environment.NewLine + Environment.NewLine + (includesLink ? link : venue);
+        }
+
+        Assert.Equal(expected, mail.Body);
     }
 
     [Fact]
