@@ -1259,6 +1259,7 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'autoReply.conditionQuestion': '用于条件附言的题目',
   'autoReply.conditionChoice': '添加附言的选项',
   'autoReply.conditionText': '匹配时添加的纯文本',
+  'autoReply.conditionOtherwiseText': '条件不匹配时的附言（可选，纯文本）',
   'autoReply.conditionTest': '在预览和测试邮件中匹配条件',
   'autoReply.problem.ConditionalBodyInvalid': '请选择有效选项并输入附言。',
   'autoReply.bodyHint': '不支持格式设置，只能发送纯文本。',

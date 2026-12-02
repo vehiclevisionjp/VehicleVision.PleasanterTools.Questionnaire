@@ -395,6 +395,14 @@
           } })}></textarea>
       </label>
       <label>
+        {t('autoReply.conditionOtherwiseText')}
+        <textarea rows="4" value={text(condition.otherwiseText, editing)} oninput={(event) =>
+          update({ conditionalBody: {
+            ...condition,
+            otherwiseText: withText(condition.otherwiseText, event.currentTarget.value, editing),
+          } })}></textarea>
+      </label>
+      <label>
         <input type="checkbox" bind:checked={matchCondition} />
         {t('autoReply.conditionTest')}
       </label>

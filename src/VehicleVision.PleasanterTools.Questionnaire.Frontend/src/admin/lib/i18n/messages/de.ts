@@ -1101,6 +1101,7 @@ export const de: Partial<Record<MessageKey, string>> = {
   "autoReply.conditionQuestion": "Frage für bedingten Text",
   "autoReply.conditionChoice": "Auswahl für den Zusatztext",
   "autoReply.conditionText": "Zusatz bei Übereinstimmung (Klartext)",
+  'autoReply.conditionOtherwiseText': 'Zusatztext bei nicht erfüllter Bedingung (optional, Klartext)',
   "autoReply.conditionTest": "Bedingung in Vorschau und Testmail erfüllen",
   "autoReply.problem.ConditionalBodyInvalid": "Wählen Sie eine gültige Option und geben Sie den Zusatztext ein.",
   "autoReply.bodyHint": "Keine Formatierung. Nur Klartext.",

@@ -1161,6 +1161,7 @@ export const es: Partial<Record<MessageKey, string>> = {
   "autoReply.conditionQuestion": "Pregunta para el texto condicional",
   "autoReply.conditionChoice": "Opción que incluye el texto",
   "autoReply.conditionText": "Texto que se añade si coincide (texto sin formato)",
+  'autoReply.conditionOtherwiseText': 'Texto adicional si no se cumple la condición (opcional, texto sin formato)',
   "autoReply.conditionTest": "Cumplir la condición en la vista previa y el correo de prueba",
   "autoReply.problem.ConditionalBodyInvalid": "Selecciona una opción válida y escribe el texto condicional.",
   "autoReply.bodyHint": "Sin formato. Solo texto sin formato.",
