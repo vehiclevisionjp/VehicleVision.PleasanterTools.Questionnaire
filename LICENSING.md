@@ -154,7 +154,9 @@ DotNetClient の条件は、次を参照してください。
 
 SessionLink は、VehicleVision.PleasanterTools の各ツールへ組み込んで使う当社の部品です。
 組み込み先の商用契約を結んだ方には、組み込まれた SessionLink も同じ条件で提供します。
-詳細は [SessionLink の商用ライセンス](https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/v0.1.1/LICENSE-COMMERCIAL.md) を参照してください。
+詳細は [SessionLink の商用ライセンス][sessionlink-commercial-license] を参照してください。
+
+[sessionlink-commercial-license]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/v0.1.1/LICENSE-COMMERCIAL.md
 
 ## 当社の共通部品との組み合わせ
 
