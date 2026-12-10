@@ -130,6 +130,7 @@ public static class AdminAuthEndpoints
                     // ⚠️ **秘密ではない**（一覧にも同じ ID が出る）
                     adminUserId = session.Principal?.FindFirstValue(ClaimTypes.NameIdentifier),
                     loginId = session.Principal?.Identity?.Name,
+                    accountDisplayName = session.Principal?.FindFirstValue(AdminSessionManager.AccountDisplayNameClaim),
                     role,
                     // **画面は権限で出し分ける**（Issue #160）。
                     // 「Administrator かどうか」で分けると、役割を増やすたびに画面を直すことになる
@@ -392,7 +393,8 @@ public static class AdminAuthEndpoints
 
             // **途中状態を張り直す**（登録の手順を終えるまでの時間を、ここから数え直す）。
             // **Pleasanter・SAML のログインで来た印も引き継ぐ**（Issue #464）。落とすと再検証から外れる
-            await SignInPendingAsync(context, userId, SsoOf(pending.Principal)).ConfigureAwait(false);
+            await SignInPendingAsync(context, userId, SsoOf(pending.Principal),
+                pending.Principal?.FindFirstValue(AdminSessionManager.AccountDisplayNameClaim)).ConfigureAwait(false);
 
             return Results.Ok(new { secret = enrollment.SecretBase32, uri = enrollment.OtpAuthUri });
         });
@@ -456,7 +458,8 @@ public static class AdminAuthEndpoints
                     statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            await SignInSessionAsync(context, user.UserId, SsoOf(pending.Principal)).ConfigureAwait(false);
+            await SignInSessionAsync(context, user.UserId, SsoOf(pending.Principal),
+                accountDisplayName: pending.Principal?.FindFirstValue(AdminSessionManager.AccountDisplayNameClaim)).ConfigureAwait(false);
 
             // **復旧コードを返せるのはここだけ。** 保存しているのはハッシュのみ
             return Results.Ok(new { recoveryCodes = codes });
@@ -521,7 +524,8 @@ public static class AdminAuthEndpoints
         {
             case SecondFactorOutcome.Succeeded:
                 // **Pleasanter・SAML のログインで来た印を引き継ぐ**（Issue #464）
-                await SignInSessionAsync(context, user.UserId, SsoOf(pending.Principal)).ConfigureAwait(false);
+                await SignInSessionAsync(context, user.UserId, SsoOf(pending.Principal),
+                    accountDisplayName: pending.Principal?.FindFirstValue(AdminSessionManager.AccountDisplayNameClaim)).ConfigureAwait(false);
                 return Results.Ok(new { authenticated = true });
 
             case SecondFactorOutcome.LockedOut:
@@ -585,14 +589,16 @@ public static class AdminAuthEndpoints
     /// ログイン後へ引き継ぐ、SAML・Pleasanter のログインで来た印（Issue #464・#191）。
     /// **ログインに使った方式は、この印から決まる**（端末の一覧に出す。Issue #602）。無ければパスワード。
     /// </param>
-    internal static Task SignInPendingAsync(HttpContext context, Guid userId, SessionSso? sso = null) =>
+    internal static Task SignInPendingAsync(
+        HttpContext context, Guid userId, SessionSso? sso = null, string? accountDisplayName = null) =>
         context.RequestServices.GetRequiredService<AdminSessionManager>().SignInAsync(
             context,
             AdminAuthSchemes.Pending,
             AdminSessionKinds.Pending,
             userId,
             AdminAuthSchemes.PendingLifetime,
-            sso);
+            sso,
+            accountDisplayName: accountDisplayName);
 
     /// <summary>2 要素まで通った状態にする。</summary>
     /// <remarks>
@@ -612,7 +618,8 @@ public static class AdminAuthEndpoints
         HttpContext context,
         Guid userId,
         SessionSso? sso = null,
-        string? via = null)
+        string? via = null,
+        string? accountDisplayName = null)
     {
         var sessions = context.RequestServices.GetRequiredService<AdminSessionManager>();
 
@@ -626,7 +633,8 @@ public static class AdminAuthEndpoints
             userId,
             AdminAuthSchemes.SessionLifetime,
             sso,
-            via).ConfigureAwait(false);
+            via,
+            accountDisplayName).ConfigureAwait(false);
     }
 
     /// <summary>ログイン ID とパスワード。</summary>

@@ -489,7 +489,7 @@
   {:else if session?.authenticated}
     <header class="top">
       <span class="brand">{t('app.title')}</span>
-      <span class="who">{session.loginId}</span>
+      <span class="who">{session.accountDisplayName ?? session.loginId}</span>
 
       <!-- **利用者ごとの設定として残す。** 端末を変えても付いてくる -->
       <label class="language">
