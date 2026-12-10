@@ -55,6 +55,7 @@ builder.Services.AddSingleton(adminPath);
 // サブパスへ置けるようにする。**未設定なら従来どおり `/`。** 書き間違いは起動時に止める
 var pathBase = PathBaseOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(pathBase);
+builder.Services.AddSingleton(PublicOriginOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<HtmlShell>();
 
 // **トップページ（`/`）の案内先も外部設定だけで決める**（Issue #967）。**未設定なら従来どおり入口の HTML。**
@@ -539,6 +540,17 @@ builder.Services.AddSingleton<IPleasanterSsoOptionsProvider, PleasanterSsoOption
 // 時間切れは無限で、要求ごとに設定の値で掛ける）も Core.Web が一緒に登録する。
 // ⚠️ **本アプリの値（鍵・ログのカテゴリ）は置き換える前のものをそのまま渡す**（PleasanterSessionVerification）
 builder.Services.AddQuestionnairePleasanterSessionVerifier();
+if (builder.Configuration.GetValue<bool>(SessionLinkVerifier.EnabledSetting))
+{
+    var tenantId = builder.Configuration.GetValue<int>(SessionLinkVerifier.TenantIdSetting);
+    if (tenantId <= 0)
+    {
+        throw new InvalidOperationException($"{SessionLinkVerifier.TenantIdSetting} must be a positive tenant ID.");
+    }
+
+    builder.Services.AddSingleton<IPleasanterSessionVerifier>(services =>
+        new SessionLinkVerifier(services.GetRequiredService<IHttpMessageHandlerFactory>(), tenantId));
+}
 builder.Services.AddSingleton<PleasanterSsoAuthenticator>();
 builder.Services.AddSingleton<PleasanterSsoSessionRevalidator>();
 builder.Services.AddSingleton<AdminUserService>();

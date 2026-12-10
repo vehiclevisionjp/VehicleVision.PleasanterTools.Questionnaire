@@ -6,6 +6,15 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 /// <summary>管理 API の別オリジンからの状態変更の判定（Issue #907）。</summary>
 public class AdminCsrfGuardTests
 {
+    [Fact]
+    public void ConfiguredOriginReplacesBackendHostAndKeepsFetchMetadataChecks()
+    {
+        var origin = PublicOriginOptions.Parse("https://public.example.com").Origin;
+        Assert.True(AdminCsrfGuard.IsAllowed(Request(origin: "https://public.example.com"), out _, origin));
+        Assert.False(AdminCsrfGuard.IsAllowed(Request(origin: "https://questionnaire.example.com"), out _, origin));
+        Assert.False(AdminCsrfGuard.IsAllowed(Request(origin: "https://public.example.com", site: "cross-site"), out _, origin));
+    }
+
     private static HttpRequest Request(
         string method = "POST",
         string path = "/api/admin/surveys/x/suspend",

@@ -22,7 +22,8 @@
    **本製品はデュアルライセンス（AGPL ＋ 商用）。取り込むと商用側を提供できなくなる**
 7. **依存 OSS は寛容ライセンス（MIT / BSD 系 / Apache-2.0）に限定すること。**
    追加時にライセンスを一次情報で確認し、[`NOTICE`](../NOTICE) へ追記する。
-   ただし、当社の共通部品（Core・DotNetClient）は、VehicleVision.PleasanterTools のツールが組み込む場合に呼び出し元と一体として扱うため例外とする（`LICENSING.md` の `core`・`dotnetclient`）
+   ただし、当社の共通部品（Core・DotNetClient・SessionLink）には組み込み時の例外がある。
+   条件は LICENSING.md を参照すること。
     - **フォントは SIL OFL 1.1 も可**（2026-09-08 決定）。日本語の自由フォントは実質すべて
       OFL であり、これを外すと同梱できるものが無くなる。**OFL はフォント以外へ
       copyleft が伸びない**ので、商用ライセンスでの提供と両立する。
@@ -65,6 +66,9 @@ Google Forms / Microsoft Forms に近い回答画面を提供する。**アン�
   食い違ったら実物を正とし、メモリ側を直すこと
 
 ## ブランチ運用のルール
+
+社内メンバーは [develop へのセルフマージ](../_documents/セルフマージ.md) に従い、CI と適用される CLA の通過後、自分の PR をマージできる。
+以下のレビュー手順は、上記のセルフマージの対象外に適用する。
 
 - **作業ブランチは `develop` から分岐させ、PR の base も `develop` にすること**
 - `master` はリリース確定済みの状態を保つブランチであり、直接 PR を向けないこと

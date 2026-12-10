@@ -38,6 +38,7 @@ jobs:
             CC-BY-NC-4.0, CC-BY-NC-SA-4.0
           # 自社の VehicleVision.PleasanterTools.Core.*（二重ライセンス: AGPL-3.0-or-later または商用）は、ライセンス検査の対象外にする。
           # 他のコピーレフトは拒否のまま。Core にパッケージが増えたら、ここへ足す。決定: 2026-11-11
+          # 自社の SessionLink は LICENSING.md に記載のリンク先の組み込み商用条項に基づく。
           # purl は版なし・パッケージごと（ワイルドカードは使えない。種類と名前の完全一致）。
           allow-dependencies-licenses: >-
             pkg:nuget/VehicleVision.PleasanterTools.Core.Mail,
@@ -46,5 +47,6 @@ jobs:
             pkg:nuget/VehicleVision.PleasanterTools.Core.Web.Testing,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Contracts,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Cli,
-            pkg:nuget/VehicleVision.PleasanterTools.Core.Cli.Testing
+            pkg:nuget/VehicleVision.PleasanterTools.Core.Cli.Testing,
+            pkg:nuget/VehicleVision.PleasanterTools.SessionLink
           comment-summary-in-pr: always

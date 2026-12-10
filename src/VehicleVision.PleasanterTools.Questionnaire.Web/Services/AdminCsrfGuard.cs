@@ -36,12 +36,8 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 /// 署名・対応する要求の照合など、別の仕組みで守られている。
 /// </para>
 /// <para>
-/// ⚠️ **公開オリジンは設定から取らない。** 本アプリは公開 URL の設定を持たず、SAML の受け口の URL も
-/// 要求の配信元から作る（<see cref="Endpoints.AdminSamlEndpoints"/>）。同じ流儀で
-/// <c>UseForwardedHeaders</c>（<c>X-Forwarded-For</c>・<c>X-Forwarded-Proto</c>。信頼するネットワークは
-/// 運用者が指定）が決めた <c>Request.Scheme</c> と、受け取った <c>Host</c> を使う。
-/// ブラウザは <c>Host</c> を偽れず、攻撃者が足せるのは <c>Origin</c> だけなので、
-/// 比較の相手を <c>Host</c> にしても CSRF の防御は弱まらない。
+/// プロキシ配下で外部設定に公開オリジンがあればそれを使う。未設定なら
+/// <c>UseForwardedHeaders</c> が決めた <c>Request.Scheme</c> と、受け取った <c>Host</c> を使う。
 /// <c>Origin</c> にパスは含まれないので、サブパス（PathBase）は比較に入らない。
 /// </para>
 /// </remarks>
@@ -93,7 +89,8 @@ public static class AdminCsrfGuard
     /// <summary>
     /// 要求を判定する。<b>拒むとき <paramref name="reason"/> に、ログへ出してよい値の種別だけを返す。</b>
     /// </summary>
-    public static bool IsAllowed(HttpRequest request, [NotNullWhen(false)] out string? reason)
+    public static bool IsAllowed(
+        HttpRequest request, [NotNullWhen(false)] out string? reason, Uri? publicOrigin = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         reason = null;
@@ -124,7 +121,7 @@ public static class AdminCsrfGuard
             return true;
         }
 
-        if (origin.Count == 1 && MatchesPublicOrigin(origin[0], request))
+        if (origin.Count == 1 && MatchesPublicOrigin(origin[0], request, publicOrigin))
         {
             return true;
         }
@@ -155,7 +152,7 @@ public static class AdminCsrfGuard
     }
 
     /// <summary><c>Origin</c> が、この要求の公開オリジンと一致するか。</summary>
-    private static bool MatchesPublicOrigin(string? origin, HttpRequest request)
+    private static bool MatchesPublicOrigin(string? origin, HttpRequest request, Uri? publicOrigin)
     {
         if (string.IsNullOrEmpty(origin)
             || !Uri.TryCreate(origin, UriKind.Absolute, out var uri)
@@ -168,6 +165,13 @@ public static class AdminCsrfGuard
             || origin.EndsWith('/'))
         {
             return false;
+        }
+
+        if (publicOrigin is not null)
+        {
+            return string.Equals(uri.Scheme, publicOrigin.Scheme, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(uri.IdnHost, publicOrigin.IdnHost, StringComparison.OrdinalIgnoreCase)
+                && uri.Port == publicOrigin.Port;
         }
 
         if (!request.Host.HasValue)

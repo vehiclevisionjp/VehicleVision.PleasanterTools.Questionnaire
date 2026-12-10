@@ -42,6 +42,15 @@
 | 設定の反映 | DB の設定は**再起動なし**で反映する（30 秒以内） |
 | 設定できる人 | `Administrator` だけ（権限 `settings.pleasanterSso`） |
 
+### SessionLink を使う場合
+
+外部設定 `QUESTIONNAIRE_PLEASANTERSSO_USE_SESSIONLINK=true` で、本人確認に SessionLink を使います。
+同時に `QUESTIONNAIRE_PLEASANTERSSO_SESSIONLINK_TENANT_ID` へ利用するテナント ID を指定します。
+Questionnaire に登録済みの管理者に使えます。標準のログイン Cookie
+（`.AspNetCore.Cookies`）を HTTPS の Pleasanter へ送り、本人とテナントを確認します。
+このモードでは組織・グループの指定、API 利用不可時の代替経路、API キーの発行は使えません。
+未確認ユーザーを登録せず、既存管理者の役割・2 要素認証とセッション再検証は引き続き適用します。
+
 ## 2. 仕組み
 
 Pleasanter は IdP ではない（外部アプリへトークンを発行する口もログイン API も無い）。
