@@ -19,6 +19,26 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Integration.Tests;
 public sealed class AdminExternalLoginSafetyTests
 {
     [Theory]
+    [InlineData("山田 太郎", "山田 太郎")]
+    [InlineData(null, null)]
+    public async Task Pleasanterでログインした表示名をログインIDと別に返す(string? source, string? expected)
+    {
+        var verifier = new LocalVerifier { DisplayName = source };
+        await using var host = await StartAsync(verifier);
+        var admin = await host.SeedAdminAsync(false);
+        verifier.LoginId = admin.LoginId;
+        using var client = host.CreateClient();
+        using var signIn = await client.PostAsJsonAsync("/api/admin/pleasanter-sso/check", new { });
+        signIn.EnsureSuccessStatusCode();
+
+        var session = await client.GetFromJsonAsync<JsonElement>("/api/admin/session");
+        Assert.True(session.GetProperty("authenticated").GetBoolean());
+        Assert.Equal(admin.LoginId, session.GetProperty("loginId").GetString());
+        var displayName = session.TryGetProperty("accountDisplayName", out var value) ? value.GetString() : null;
+        Assert.Equal(expected, displayName);
+    }
+
+    [Theory]
     [InlineData(TwoFactorPolicy.Optional, false)]
     [InlineData(TwoFactorPolicy.Optional, true)]
     [InlineData(TwoFactorPolicy.Required, false)]
@@ -191,6 +211,7 @@ public sealed class AdminExternalLoginSafetyTests
     private sealed class LocalVerifier : IPleasanterSessionVerifier
     {
         public string LoginId { get; set; } = "jit@example.test";
+        public string? DisplayName { get; init; }
         public int Calls { get; private set; }
         public Task<PleasanterSessionResult> VerifyAsync(
             StringValues cookies, IPleasanterSsoVerificationOptions options,
@@ -198,7 +219,7 @@ public sealed class AdminExternalLoginSafetyTests
         {
             Calls++;
             return Task.FromResult(new PleasanterSessionResult(
-                PleasanterSessionStatus.Authenticated, new PleasanterIdentity(1, 7, LoginId, null)));
+                PleasanterSessionStatus.Authenticated, new PleasanterIdentity(1, 7, LoginId, DisplayName)));
         }
     }
 

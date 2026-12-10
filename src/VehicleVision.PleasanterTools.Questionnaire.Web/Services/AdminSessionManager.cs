@@ -18,10 +18,11 @@ public sealed record RestoredAdminSession(
     AdminUser? User,
     ClaimsPrincipal Principal);
 
-/// <summary>管理者セッションをサーバ側（Core.Data のストア）に持ち、cookie には ID だけを渡す。</summary>
+/// <summary>管理者セッションをサーバ側（Core.Data のストア）に持つ。</summary>
 /// <remarks>
 /// <para>
-/// cookie の中身（暗号化したチケット）に載るのは<b>セッション ID だけ</b>。ストアには ID の SHA-256 だけが入る。
+/// 暗号化したチケットにはセッション ID と、プリザンター経由の場合は表示名を載せる。
+/// ストアには ID の SHA-256 だけが入る。
 /// <b>利用者・役割・ログインの方式は、要求のたびにストアと利用者の表から組み立て直す</b>
 /// （Core のセッションは、セッションごとの内容の保管を持たない）。
 /// </para>
@@ -37,6 +38,7 @@ public sealed class AdminSessionManager(
 {
     /// <summary>cookie と復元後の principal に載せるセッション ID。</summary>
     public const string SessionIdClaim = "questionnaire:admin_session_id";
+    internal const string AccountDisplayNameClaim = "questionnaire:account_display_name";
 
     /// <summary>同じ方式の古い状態を捨てて、新しいセッションを発行する。</summary>
     /// <param name="sso">
@@ -55,7 +57,8 @@ public sealed class AdminSessionManager(
         Guid userId,
         TimeSpan lifetime,
         SessionSso? sso = null,
-        string? via = null)
+        string? via = null,
+        string? accountDisplayName = null)
     {
         await RevokeCurrentAsync(context, scheme).ConfigureAwait(false);
 
@@ -78,9 +81,13 @@ public sealed class AdminSessionManager(
                 Trim(context.Request.Headers.UserAgent.ToString(), 512),
                 sso).ConfigureAwait(false);
 
-        var cookieIdentity = new ClaimsIdentity(
-            [new Claim(SessionIdClaim, sessionId)],
-            scheme);
+        List<Claim> cookieClaims = [new(SessionIdClaim, sessionId)];
+        if (sso?.Pleasanter is not null && accountDisplayName?.Trim() is { Length: > 0 and <= 128 } name)
+        {
+            cookieClaims.Add(new Claim(AccountDisplayNameClaim, name));
+        }
+
+        var cookieIdentity = new ClaimsIdentity(cookieClaims, scheme);
         await context.SignInAsync(
             scheme,
             new ClaimsPrincipal(cookieIdentity),
@@ -119,12 +126,18 @@ public sealed class AdminSessionManager(
             return new RestoredAdminSession(sessionId, handle, session, null, new ClaimsPrincipal());
         }
 
+        var claims = ClaimsOf(user, sso, sessionId);
+        if (sso?.Pleasanter is not null && cookiePrincipal?.FindFirst(AccountDisplayNameClaim) is { } displayName)
+        {
+            claims.Add(displayName);
+        }
+
         return new RestoredAdminSession(
             sessionId,
             handle,
             session,
             user,
-            new ClaimsPrincipal(new ClaimsIdentity(ClaimsOf(user, sso, sessionId), authenticationType)));
+            new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType)));
     }
 
     /// <summary>指定した認証方式の現在のセッションをストアと cookie の両方から消す。</summary>

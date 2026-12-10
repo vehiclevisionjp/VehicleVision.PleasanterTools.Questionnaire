@@ -7,7 +7,7 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 /// <summary>Pleasanter のログインで入ったことを表す claim（Issue #464）。</summary>
 /// <remarks>
 /// **サーバ側のセッション（Core.Data のストア。<c>PleasanterTenantId</c> などの列）が持つ値から、要求のたびに組み立てる。**
-/// cookie には載らない（<see cref="AdminSessionManager"/> は cookie へセッション ID だけを渡す）。
+/// 再検証に使うこれらの値は cookie には載せない。
 /// </remarks>
 public static class PleasanterSsoClaims
 {

@@ -978,6 +978,7 @@ export interface AdminSession {
   adminUserId?: string | null;
   setupRequired: boolean;
   loginId?: string | null;
+  accountDisplayName?: string | null;
   role?: string | null;
   /** その役割が持つ権限。**古いサーバでは来ない**ので、無い場合も扱えるようにしておく */
   permissions?: AdminPermission[];
