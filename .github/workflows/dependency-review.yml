@@ -44,6 +44,7 @@ jobs:
             pkg:nuget/VehicleVision.PleasanterTools.Core.Mail,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Data,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Web,
+            pkg:nuget/VehicleVision.PleasanterTools.Core.Security,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Web.Testing,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Contracts,
             pkg:nuget/VehicleVision.PleasanterTools.Core.Cli,
