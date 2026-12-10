@@ -55,6 +55,7 @@ builder.Services.AddSingleton(adminPath);
 // サブパスへ置けるようにする。**未設定なら従来どおり `/`。** 書き間違いは起動時に止める
 var pathBase = PathBaseOptions.FromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(pathBase);
+builder.Services.AddSingleton(PublicOriginOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<HtmlShell>();
 
 // **トップページ（`/`）の案内先も外部設定だけで決める**（Issue #967）。**未設定なら従来どおり入口の HTML。**

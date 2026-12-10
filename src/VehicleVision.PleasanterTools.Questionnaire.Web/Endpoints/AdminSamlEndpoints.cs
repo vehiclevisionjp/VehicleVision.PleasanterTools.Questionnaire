@@ -1007,16 +1007,9 @@ public static class AdminSamlEndpoints
         public const string Invalid = "invalid";
     }
 
-    /// <summary>この要求の配信元から受け口の URL を作る。</summary>
-    /// <remarks>
-    /// **設定へ書かせない。** 逆プロキシの前後で食い違ったときに気付けなくなる。
-    /// 転送ヘッダの扱いは <c>UseForwardedHeaders</c> に任せる。
-    /// **サブパス（PathBase）も含める**（Issue #465）。
-    /// </remarks>
+    /// <summary>公開オリジンと要求のサブパスから受け口の URL を作る。</summary>
     private static Uri AssertionConsumerServiceUrl(HttpContext context) =>
-        new(new Uri($"{context.Request.Scheme}://{context.Request.Host.ToUriComponent()}"
-            + $"{context.Request.PathBase.ToUriComponent()}/"),
-            "api/admin/saml/acs");
+        context.RequestServices.GetRequiredService<PublicOriginOptions>().SamlAcsUrl(context.Request);
 
     /// <summary>ログイン ID として使う値を取り出す。</summary>
     private static string? ReadLoginId(ClaimsIdentity? identity, SamlOptions options)
