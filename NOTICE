@@ -40,6 +40,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   Npgsql 11.0.0 / PostgreSQL License（BSD 系の寛容ライセンス） / https://www.nuget.org/packages/Npgsql
     （nuspec の licenseExpression は PostgreSQL。参照日 2026-11-29）
   MySqlConnector 3.0.0 / MIT / https://www.nuget.org/packages/MySqlConnector
+  Microsoft.Bcl.Cryptography 10.0.16 / MIT / https://www.nuget.org/packages/Microsoft.Bcl.Cryptography/10.0.16
+    （Core.Data が伴う版を CVE-2026-128145 の修正版へ上書きする。nuspec の licenseExpression を確認、参照日 2026-12-11）
   StackExchange.Redis 3.4.35 / MIT / https://www.nuget.org/packages/StackExchange.Redis/3.4.35
     （大規模構成で選択できる管理者セッションストア。既定は本アプリの DB）
   Microsoft.Extensions.DependencyInjection 10.0.13 / MIT
