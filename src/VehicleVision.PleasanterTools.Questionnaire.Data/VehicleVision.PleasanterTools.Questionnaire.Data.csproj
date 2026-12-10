@@ -8,6 +8,8 @@
     <!-- DB の基盤（接続・暗号化検査・DbTime・マイグレーションと排他・SqlDialect の汎用部分）。Core のパッケージ。
          **Core が持つ依存（Dapper・FluentMigrator・DB ドライバなど）は、ここで宣言し直さない**（版のずれの原因になる）。Core 経由で受け取る -->
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Data" Version="0.6.0" />
+    <!-- Core.Data が修正版を取り込むまで CVE-2026-128145 の修正版を直接指定する（Issue #1139）。 -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.35" />
   </ItemGroup>
 

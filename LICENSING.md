@@ -150,6 +150,14 @@ DotNetClient の条件は、次を参照してください。
 [DotNetClient の LICENSING.md](https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient/blob/develop/LICENSING.md)
 <!-- license:end dotnetclient -->
 
+### 例外: 当社の共通部品 SessionLink
+
+SessionLink は、VehicleVision.PleasanterTools の各ツールへ組み込んで使う当社の部品です。
+組み込み先の商用契約を結んだ方には、組み込まれた SessionLink も同じ条件で提供します。
+詳細は [SessionLink の商用ライセンス][sessionlink-commercial-license] を参照してください。
+
+[sessionlink-commercial-license]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/v0.1.1/LICENSE-COMMERCIAL.md
+
 ## 当社の共通部品との組み合わせ
 
 VehicleVision.PleasanterTools の各ツールと、当社の共通部品（Core・DotNetClient）を組み合わせて使う場合は、

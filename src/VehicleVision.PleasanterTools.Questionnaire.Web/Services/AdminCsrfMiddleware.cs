@@ -14,11 +14,12 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 /// **ログへ出すのは、拒んだ事実と、ヘッダーの値の種別だけ。** <c>Origin</c> の値・cookie・本文・秘密は出さない。
 /// </para>
 /// </remarks>
-public sealed class AdminCsrfMiddleware(RequestDelegate next, ILogger<AdminCsrfMiddleware> logger)
+public sealed class AdminCsrfMiddleware(
+    RequestDelegate next, ILogger<AdminCsrfMiddleware> logger, PublicOriginOptions publicOrigin)
 {
     public Task InvokeAsync(HttpContext context)
     {
-        if (AdminCsrfGuard.IsAllowed(context.Request, out var reason))
+        if (AdminCsrfGuard.IsAllowed(context.Request, out var reason, publicOrigin.Origin))
         {
             return next(context);
         }
