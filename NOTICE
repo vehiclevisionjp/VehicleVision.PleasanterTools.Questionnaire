@@ -70,6 +70,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   VehicleVision.PleasanterTools.Core.Web 0.6.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （Web 層の部品。Pleasanter の本人確認と SSO・SAML の設定読み取り・検証、管理画面のパスキー（WebAuthn）の API。
       ASP.NET Core の共有フレームワークを使い、NuGet の依存は Otp.NET と、0.3.0 から Fido2 を推移的に伴う。0.4.0 から Core.Security 0.4.0 を推移的に伴う。Issue #706）
+  VehicleVision.PleasanterTools.SessionLink 0.1.1 / LGPL-3.0-or-later・AGPL-3.0-or-later・商用（自社） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
+    （既存管理者のセッション確認で選択できる共通部品。組み込み先への提供条件は同部品の LICENSE-COMMERCIAL.md を参照）
   VehicleVision.PleasanterTools.Core.Security 0.6.0 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （暗号化の部品。Core.Web 0.4.0 から推移的に伴い、0.5.0 から本アプリも直接参照する（Issue #1102）。NuGet の依存は無い。Core.Web の SecretProtector はこれへ委譲する。Core#233。参照日 2026-11-29）
   Fido2 4.3.3 / MIT / https://www.nuget.org/packages/Fido2/4.3.3

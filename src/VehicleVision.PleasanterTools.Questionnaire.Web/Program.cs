@@ -540,6 +540,17 @@ builder.Services.AddSingleton<IPleasanterSsoOptionsProvider, PleasanterSsoOption
 // 時間切れは無限で、要求ごとに設定の値で掛ける）も Core.Web が一緒に登録する。
 // ⚠️ **本アプリの値（鍵・ログのカテゴリ）は置き換える前のものをそのまま渡す**（PleasanterSessionVerification）
 builder.Services.AddQuestionnairePleasanterSessionVerifier();
+if (builder.Configuration.GetValue<bool>(SessionLinkVerifier.EnabledSetting))
+{
+    var tenantId = builder.Configuration.GetValue<int>(SessionLinkVerifier.TenantIdSetting);
+    if (tenantId <= 0)
+    {
+        throw new InvalidOperationException($"{SessionLinkVerifier.TenantIdSetting} must be a positive tenant ID.");
+    }
+
+    builder.Services.AddSingleton<IPleasanterSessionVerifier>(services =>
+        new SessionLinkVerifier(services.GetRequiredService<IHttpMessageHandlerFactory>(), tenantId));
+}
 builder.Services.AddSingleton<PleasanterSsoAuthenticator>();
 builder.Services.AddSingleton<PleasanterSsoSessionRevalidator>();
 builder.Services.AddSingleton<AdminUserService>();
