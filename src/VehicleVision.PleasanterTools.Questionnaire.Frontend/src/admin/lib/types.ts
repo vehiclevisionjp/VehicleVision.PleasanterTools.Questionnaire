@@ -334,6 +334,7 @@ export interface PageButtonCondition {
 }
 
 export interface PageButtons {
+  showNextAtTop?: boolean;
   submit?: PageButtonCondition | null;
   next?: PageButtonCondition | null;
   previous?: PageButtonCondition | null;

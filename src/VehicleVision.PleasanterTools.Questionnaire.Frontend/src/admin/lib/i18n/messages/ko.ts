@@ -1280,7 +1280,8 @@ export const ko: Partial<Record<MessageKey, string>> = {
     '같은 페이지의 “{question}”에 이미 이동 대상이 설정되어 있습니다. 이동 대상을 설정할 수 있는 질문은 페이지당 하나뿐입니다.',
   'autoReply.fromNameAcsNote':
     '전송에 Azure Communication Services를 사용하는 경우 표시 이름은 여기서 변경되지 않습니다. Azure 측 MailFrom 주소에 등록한 표시 이름이 사용됩니다.',
-  'pageButtons.title': '페이지 하단 버튼',
+  'pageButtons.title': '페이지 버튼',
+  'pageButtons.showNextAtTop': '페이지 상단에도 다음 버튼 표시',
   'pageButtons.navigationLabel': '버튼 문구(선택 사항)',
   'pageButtons.hint': '설정하지 않은 버튼은 항상 표시되고 사용할 수 있습니다.',
   'pageButtons.previous': '이전',

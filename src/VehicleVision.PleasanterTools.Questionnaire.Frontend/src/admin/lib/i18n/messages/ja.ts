@@ -1488,7 +1488,8 @@ export const ja = {
   'settings.proofOfWorkHint':
     '回答者のブラウザに短い計算をさせ、機械的な大量送信のコストを上げます。一般公開するアンケートでは有効のままにしてください。社内向けなど、URL を知る人が限られる場合は無効にしても構いません。',
   'settings.proofOfWorkKeepsOthers': '無効にしても、送信チケット・最短送信時間・ハニーポットは有効なままです。',
-  'pageButtons.title': 'ページ下部のボタン',
+  'pageButtons.title': 'ページのボタン',
+  'pageButtons.showNextAtTop': '「次へ」ボタンをページ上部にも表示する',
   'pageButtons.navigationLabel': 'ボタンの表示名（任意）',
   'pageButtons.hint': '未指定のボタンは、これまでどおり常に表示され、押せます。',
   'pageButtons.previous': '前へ',

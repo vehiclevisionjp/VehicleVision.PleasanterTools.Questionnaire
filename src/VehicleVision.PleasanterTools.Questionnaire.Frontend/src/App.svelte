@@ -377,6 +377,9 @@
 
   const currentStep = $derived(steps[Math.min(stepIndex, Math.max(steps.length - 1, 0))]);
   const currentPage = $derived(currentStep?.page);
+  const nextLabel = $derived(
+    text(currentPage?.buttons?.next?.label, language, definition?.fallbackLanguage).trim() || t('form.next'),
+  );
   const isLastStep = $derived(stepIndex >= steps.length - 1);
 
   function buttonVisible(button: PageButtonCondition | null | undefined): boolean {
@@ -920,6 +923,19 @@
   };
 </script>
 
+{#snippet nextAction(next: PageButtonCondition | null | undefined, label: string)}
+  <span class="action-item">
+    <button
+      type="button"
+      onclick={goNext}
+      disabled={!buttonEnabled(next)}
+    >{label}</button>
+    {#if !buttonEnabled(next)}
+      <span class="disabled-reason">{t('form.buttonDisabled')}</span>
+    {/if}
+  </span>
+{/snippet}
+
 <main>
   <div class="display-settings">
     <ReadabilityControls
@@ -1036,6 +1052,11 @@
            （読み上げに「ヘッダ画像」と挟まる方が邪魔になる） -->
       {#if headerImage}
         <img class="header-image" src={headerImage} alt="" />
+      {/if}
+      {#if currentPage.buttons?.showNextAtTop && !isLastStep && buttonVisible(currentPage.buttons.next)}
+        <div class="top-next">
+          {@render nextAction(currentPage.buttons.next, nextLabel)}
+        </div>
       {/if}
       <h1>{text(definition.title, language, definition.fallbackLanguage)}</h1>
       {#if definition.description}
@@ -1225,16 +1246,7 @@
             {/if}
           </span>
         {:else if !isLastStep && buttonVisible(currentPage.buttons?.next)}
-          <span class="action-item">
-            <button
-              type="button"
-              onclick={goNext}
-              disabled={!buttonEnabled(currentPage.buttons?.next)}
-            >{text(currentPage.buttons?.next?.label, language, definition.fallbackLanguage).trim() || t('form.next')}</button>
-            {#if !buttonEnabled(currentPage.buttons?.next)}
-              <span class="disabled-reason">{t('form.buttonDisabled')}</span>
-            {/if}
-          </span>
+          {@render nextAction(currentPage.buttons?.next, nextLabel)}
         {/if}
       </nav>
     </form>
@@ -1389,6 +1401,12 @@
     gap: var(--space-3);
     justify-content: flex-end;
     margin-top: var(--space-6);
+  }
+
+  .top-next {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4);
   }
 
   .action-item {
