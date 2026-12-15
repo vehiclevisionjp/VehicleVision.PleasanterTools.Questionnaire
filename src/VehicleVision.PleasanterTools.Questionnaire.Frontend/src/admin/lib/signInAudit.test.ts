@@ -53,7 +53,8 @@ describe('loginMethodKey', () => {
     expect(loginMethodKey('Password')).toBe('sessions.method.Password');
     expect(loginMethodKey('Saml')).toBe('sessions.method.Saml');
     expect(loginMethodKey('PleasanterSso')).toBe('sessions.method.PleasanterSso');
-    expect(loginMethodKey('Passkey')).toBe('sessions.method.Passkey');
+    // 削除したパスキー（Issue #1148）で入っていたセッションは、知らない値として null になる
+    expect(loginMethodKey('Passkey')).toBeNull();
     expect(loginMethodKey(null)).toBeNull();
     expect(loginMethodKey('x')).toBeNull();
   });
