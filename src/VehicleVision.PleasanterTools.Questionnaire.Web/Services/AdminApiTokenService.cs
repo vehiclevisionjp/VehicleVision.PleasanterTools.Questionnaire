@@ -213,7 +213,7 @@ public sealed class AdminApiTokenService(
 
         // **期限は必須。** 指定しなければ既定。0 以下・上限超えは断る。無期限は作れない
         var days = request.ExpiresInDays ?? options.DefaultDays;
-        if (days < 1 || days > options.MaxDays)
+        if (!options.AcceptsDays(days))
         {
             return (AdminApiTokenIssueOutcome.ExpiryInvalid, null);
         }

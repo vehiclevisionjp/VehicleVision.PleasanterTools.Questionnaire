@@ -200,7 +200,7 @@ public class AdminApiTokenStoreTests
         Assert.Equal(1, await store.CountActiveAsync(owner, now));
 
         var revoked = await store.RevokeAllForOwnerAsync(
-            owner, now, owner, AdminApiTokenRevokeReasons.PasswordChanged);
+            owner, now, owner, AdminApiTokenRevokeReasons.OwnerLoginChanged);
 
         Assert.Equal(active.TokenId, Assert.Single(revoked).TokenId);
         Assert.Equal(0, await store.CountActiveAsync(owner, now));

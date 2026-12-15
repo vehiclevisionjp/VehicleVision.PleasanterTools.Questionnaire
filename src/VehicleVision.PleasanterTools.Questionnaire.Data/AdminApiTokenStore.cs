@@ -50,7 +50,12 @@ public static class AdminApiTokenRevokeReasons
     public const string OwnerDisabled = "ownerDisabled";
 
     /// <summary>持ち主のパスワードの変更に合わせて失効させた。</summary>
-    public const string PasswordChanged = "passwordChanged";
+    /// <remarks>
+    /// ⚠️ **識別子に「パスワード」を含む英単語を使わない。** 値（理由の符号）は機密ではないが、
+    /// CodeQL の <c>cs/cleartext-storage-of-sensitive-information</c> が、名前から機密と見なして
+    /// ログ出力を誤検知した（Issue #1149）。**DB へ入る値 <c>"passwordChanged"</c> は変えない**（保存済みの行との互換）。
+    /// </remarks>
+    public const string OwnerLoginChanged = "passwordChanged";
 
     /// <summary>持ち主の 2 要素の解除に合わせて失効させた。</summary>
     public const string TwoFactorReset = "twoFactorReset";

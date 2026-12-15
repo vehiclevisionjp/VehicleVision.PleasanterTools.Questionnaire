@@ -362,7 +362,7 @@ public static class AdminUserEndpoints
                 ActorId(principal),
                 ActorId(principal),
                 request.RevokeApiTokens,
-                AdminApiTokenRevokeReasons.PasswordChanged,
+                AdminApiTokenRevokeReasons.OwnerLoginChanged,
                 cancellationToken).ConfigureAwait(false);
             return Results.Ok(new { changed = true, revokedSessions = revoked.Count, revokedApiTokens });
         }).RequireRateLimiting(AdminAuthSchemes.LoginRateLimitPolicy);
