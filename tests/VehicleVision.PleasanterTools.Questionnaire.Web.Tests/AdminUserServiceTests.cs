@@ -553,7 +553,7 @@ public class AdminUserServiceTests
         var harness = Create();
         var admin = await FirstAdministratorAsync(harness);
 
-        // 安全側（最後のパスキーを消せなくなる向き）は通す
+        // 自分を「パスワードなし」にする向きは通す
         Assert.Equal(AdminUserOutcome.Succeeded, await harness.Service.SetSsoOnlyAsync(admin.Id, admin.Id, true));
         Assert.False(await harness.Users.GetPasswordSetAsync(admin.Id));
 
