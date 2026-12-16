@@ -87,6 +87,57 @@ public class SurveySnapshotStoreTests
 
     [Theory]
     [MemberData(nameof(Providers))]
+    public async Task UTCの印が付いた時刻もそのまま保存する(
+        DatabaseProvider provider,
+        string connectionString)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        // **管理画面の受付期間は DateTimeOffset.UtcDateTime（種別が Utc）で届く**（Issue #1152）。
+        // Npgsql はこれを timestamptz として送り、時間帯を持たない列へは
+        // セッションの時間帯へ変換して入れる。サーバが Asia/Tokyo だと 9 時間ずれていた。
+        // 検証用の PostgreSQL は Asia/Tokyo なので、ここで捕まえられる（DbTimeTests）
+        QuestionnaireDatabase.Instance.Migrator.MigrateUp(provider, connectionString);
+        var repository = new SurveyRepository(new DbConnectionFactory(provider, connectionString));
+
+        var acceptFrom = new DateTime(2026, 11, 30, 15, 0, 0, DateTimeKind.Utc);
+        var acceptTo = new DateTime(2026, 12, 31, 14, 59, 0, DateTimeKind.Utc);
+        var suspendedAt = new DateTime(2026, 12, 2, 3, 4, 5, DateTimeKind.Utc);
+        var archivedAt = new DateTime(2026, 12, 3, 4, 5, 6, DateTimeKind.Utc);
+        var surveyId = Guid.NewGuid();
+        var record = new SurveyRecord(
+            surveyId,
+            $"pub-{Guid.NewGuid():N}",
+            "受付期間の検証",
+            1,
+            null,
+            (int)SurveyStatus.Published,
+            1,
+            AcceptFrom: acceptFrom,
+            AcceptTo: acceptTo,
+            SuspendedAt: suspendedAt,
+            ArchivedAt: archivedAt);
+
+        // **INSERT と UPDATE の両方を通す。** 1 回目は行が無いので INSERT、2 回目は UPDATE
+        foreach (var _ in new[] { "insert", "update" })
+        {
+            await repository.SaveAsync(record);
+
+            var stored = await repository.FindBySurveyIdAsync(surveyId);
+
+            Assert.NotNull(stored);
+            Assert.Equal(acceptFrom.Ticks, stored.AcceptFrom?.Ticks);
+            Assert.Equal(acceptTo.Ticks, stored.AcceptTo?.Ticks);
+            Assert.Equal(suspendedAt.Ticks, stored.SuspendedAt?.Ticks);
+            Assert.Equal(archivedAt.Ticks, stored.ArchivedAt?.Ticks);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
     public async Task 同じ版を上書きしようとすると拒否する(
         DatabaseProvider provider,
         string connectionString)
