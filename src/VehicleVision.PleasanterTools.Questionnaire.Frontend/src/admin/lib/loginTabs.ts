@@ -4,15 +4,14 @@
  * **表示の切り替えだけを決める。** 認証・送信・保存・どの方式を使えるかの判断はサーバ側の責務で、
  * ここは「サーバが使えると返した方式」を並べて、どれを開くかを決めるだけ。
  *
- * 契約は DesignReference の「自前ログインのSSO / IDPW / Passkey切り替え」
+ * 契約は DesignReference の「自前ログインのSSO / IDPW / Passkey切り替え」（本アプリは SSO / IDPW の 2 方式。パスキーは Issue #1148 で削除）
  * （docs/webui.md、components/app-login-tabs.js、scripts/check-login-tabs.mjs）に合わせる。
  * 部品そのものは取り込まない（CSS 変数が違い、SPA では DOM を後から差し替えるより
  * 描画の側でタブを組む方が素直なため）。**属性名（`data-vv-login-*`）・ARIA・キー操作の契約を揃える。**
- * Passkey のタブは Issue #1068（親 Core#213）。サーバが使えると返したときだけ並べる。
  */
 
 /** 方式の並び順。**初期選択は先頭（SSO）。** */
-export const LOGIN_METHODS = ['sso', 'local', 'passkey'] as const;
+export const LOGIN_METHODS = ['sso', 'local'] as const;
 
 export type LoginMethod = (typeof LOGIN_METHODS)[number];
 
@@ -20,8 +19,6 @@ export type LoginMethod = (typeof LOGIN_METHODS)[number];
 export function availableMethods(input: {
   ssoAvailable: boolean;
   passwordAvailable: boolean;
-  /** サーバがパスキーを使えると返したか（省略は使えない）。 */
-  passkeyAvailable?: boolean;
 }): LoginMethod[] {
   const methods: LoginMethod[] = [];
   if (input.ssoAvailable) {
@@ -29,9 +26,6 @@ export function availableMethods(input: {
   }
   if (input.passwordAvailable) {
     methods.push('local');
-  }
-  if (input.passkeyAvailable === true) {
-    methods.push('passkey');
   }
   return methods;
 }
