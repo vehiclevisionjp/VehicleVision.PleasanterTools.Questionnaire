@@ -68,8 +68,6 @@ public static class AdminUserEndpoints
                     hasTotp = user.HasTotp,
                     // まだ招待を受け取っていない（＝一度も入っていない）
                     invitationPending = user.InvitationPending,
-                    // 偽は「パスワードなし（SSO のみ）」（Issue #1086）。ログインの成否ではなく、印を表示・切り替えるだけの値
-                    passwordSet = user.PasswordSet,
                     // **止め忘れを見つける唯一の手掛かり**
                     lastLoginAt = AsUtc(user.LastLoginAt),
                     createdAt = AsUtc(user.CreatedAt),
@@ -268,34 +266,6 @@ public static class AdminUserEndpoints
             return outcome is AdminUserOutcome.Succeeded
                 ? Results.Ok(new { role = role.ToString() })
                 : Failure(outcome, language);
-        })
-            .RequireAuthorization(AdminPermissions.PolicyOf(AdminPermissions.UsersWrite));
-
-        // ---- 「パスワードなし（SSO のみ）」の印の切り替え（Issue #1086）---------
-        //
-        // すでにいる JIT 管理者（SAML・Pleasanter のログインで作られた人）を、管理者が明示して直す口。
-        // **ログインの成否は変えない**（ハッシュにもセッションにも触れない）。変わるのは、一覧に出す印だけ。
-        // 権限は役割の変更・停止と同じ `users.write`。新しい権限は作らない
-        // （人の状態を変える操作の 1 つで、保護を外す操作ではない。印を付ける向きは判定を厳しくする側）。
-        // 切り替えは、管理操作の監査ログに「誰が・誰に・どちらへ」残る（入口の集まりに掛けた監査フィルタ）。
-        users.MapPost("/{adminUserId:guid}/sso-only", async (
-            Guid adminUserId,
-            AdminSsoOnlyRequest request,
-            HttpContext context,
-            ClaimsPrincipal principal,
-            AdminUserService service,
-            CancellationToken cancellationToken) =>
-        {
-            // **どちらへ切り替えようとしたかまで残す。** 断られた試みも記録に残る
-            AuditNotes.Add(context, "ssoOnly", request.SsoOnly ? "true" : "false");
-
-            var outcome = await service
-                .SetSsoOnlyAsync(ActorId(principal), adminUserId, request.SsoOnly, cancellationToken)
-                .ConfigureAwait(false);
-
-            return outcome is AdminUserOutcome.Succeeded
-                ? Results.Ok(new { ssoOnly = request.SsoOnly })
-                : Failure(outcome, RequestLanguage.Of(context));
         })
             .RequireAuthorization(AdminPermissions.PolicyOf(AdminPermissions.UsersWrite));
     }
@@ -735,9 +705,6 @@ public static class AdminUserEndpoints
 
     /// <summary>変更後の役割。</summary>
     public sealed record AdminRoleRequest(string? Role);
-
-    /// <summary>「パスワードなし（SSO のみ）」の印の切り替え。真で付け、偽で外す。</summary>
-    public sealed record AdminSsoOnlyRequest(bool SsoOnly);
 
     /// <summary>今のパスワードと、新しいパスワード。</summary>
     /// <param name="CurrentPassword">今のパスワード。</param>

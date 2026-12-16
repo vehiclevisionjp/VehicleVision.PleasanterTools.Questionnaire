@@ -61,7 +61,6 @@ public sealed record SamlSignInResult(
 /// </remarks>
 public sealed class SamlAuthenticator(
     IAdminUserStore store,
-    IAdminUserSettingsStore settings,
     PasswordHasher hasher,
     ISamlOptionsProvider optionsProvider,
     AdminAuthOptions authOptions,
@@ -165,14 +164,10 @@ public sealed class SamlAuthenticator(
 
         if (created is not null)
         {
-            // **「パスワード未設定」の印を付ける**（Issue #1086）。上の値は誰も知らないので、
-            // 一覧で「パスワードなし（SSO のみ）」と分かるようにする。
-            // 作った直後だけ付ける。**すでに居た管理者の印には触れない**（パスワードで入っている人を未設定にしない）
-            await settings.SetPasswordSetAsync(created.Id, false, cancellationToken).ConfigureAwait(false);
             return created;
         }
 
-        // **同時に同じログイン ID の管理者が作られていたら、その管理者を使う**（役割は上書きしない。印も触れない）
+        // **同時に同じログイン ID の管理者が作られていたら、その管理者を使う**（役割は上書きしない）
         return (await store.FindForLoginAsync(loginId, cancellationToken).ConfigureAwait(false))?.User
             ?? throw new InvalidOperationException("管理者を作れず、既存の管理者も見つからなかった。");
     }

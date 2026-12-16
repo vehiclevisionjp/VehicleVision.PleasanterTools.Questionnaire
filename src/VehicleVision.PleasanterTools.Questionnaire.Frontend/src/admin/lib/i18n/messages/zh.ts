@@ -156,12 +156,6 @@ export const zh: Partial<Record<MessageKey, string>> = {
   'users.confirmDisable': '确定要停用 {loginId} 吗？停用后，该用户将立即退出登录。',
   'users.confirmResetTwoFactor':
     '确定要重置 {loginId} 的双重身份验证吗？此操作会移除一项安全保护，并记录在操作日志中。',
-  'users.passwordless.badge': '无密码（仅 SSO）',
-  'users.passwordless.set': '标记为无密码',
-  'users.passwordless.unset': '恢复为有密码',
-  'users.passwordless.confirmSet': '确定将 {loginId} 标记为“无密码（仅 SSO）”吗？密码哈希、登录和会话都不会改变，只会改变管理员列表中显示的标记。此操作会记录在操作日志中。',
-  'users.passwordless.confirmUnset': '确定将 {loginId} 恢复为“有密码”吗？仅在误标记时使用。只会改变管理员列表中显示的标记。此操作会记录在操作日志中。',
-  'users.passwordless.changed': '已切换 {loginId} 的“无密码（仅 SSO）”标记。此操作已记录在操作日志中。',
   'users.role.Administrator': '超级管理员',
   'users.role.SurveyAdministrator': '问卷管理员',
   'users.role.UserAdministrator': '用户管理员',

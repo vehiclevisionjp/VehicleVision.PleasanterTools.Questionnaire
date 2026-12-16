@@ -155,12 +155,6 @@ export const en: Record<MessageKey, string> = {
   'users.confirmDisable': 'Disable {loginId}? They are signed out immediately.',
   'users.confirmResetTwoFactor':
     'Reset two-factor for {loginId}? This removes a protection and is recorded in the audit log.',
-  'users.passwordless.badge': 'No password (SSO only)',
-  'users.passwordless.set': 'Mark as no password',
-  'users.passwordless.unset': 'Mark as has password',
-  'users.passwordless.confirmSet': 'Mark {loginId} as "No password (SSO only)"? The password hash, sign-in and sessions are not touched. Only the label shown in the administrator list changes. This is recorded in the audit log.',
-  'users.passwordless.confirmUnset': 'Mark {loginId} as having a password again? Do this only to undo a mark that was set by mistake. Only the label shown in the administrator list changes. This is recorded in the audit log.',
-  'users.passwordless.changed': 'Switched the "No password (SSO only)" mark of {loginId}. This is recorded in the audit log.',
   'users.role.Administrator': 'Full administrator',
   'users.role.SurveyAdministrator': 'Survey administrator',
   'users.role.UserAdministrator': 'User administrator',

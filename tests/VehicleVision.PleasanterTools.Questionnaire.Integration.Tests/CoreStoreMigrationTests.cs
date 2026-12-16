@@ -713,14 +713,6 @@ public class CoreStoreMigrationTests
         Assert.True(await settings.GetResponseNotificationEnabledAsync(AdminA));
         Assert.False(await settings.GetResponseNotificationEnabledAsync(AdminB));
 
-        // **パスワード設定済みの印は、既存の管理者が全員「設定済み」**（M0044。誰も締め出さない）
-        foreach (var id in new[] { AdminA, AdminB, AdminC, AdminD })
-        {
-            Assert.True(await settings.GetPasswordSetAsync(id));
-        }
-
-        Assert.Empty(await settings.ListSsoOnlyAdminUserIdsAsync());
-
         // **初期設定の印が立つ。** 最初の管理者は、もう作れない
         Assert.Null(await store.CreateFirstAsync("attacker", "hash", string.Empty));
 
