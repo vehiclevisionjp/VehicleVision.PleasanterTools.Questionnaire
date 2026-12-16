@@ -20,7 +20,7 @@ public sealed class SessionLinkVerifier(IHttpMessageHandlerFactory handlers, int
             return PleasanterSessionResult.Error("disabled");
         }
 
-        // SessionLink 0.1.1 は所属を検証しない。所属条件のある構成では本人確認だけで通さない。
+        // 本アプリは SessionLink の所属の取得（0.3.0 から）を使っていない。所属条件のある構成では本人確認だけで通さない。
         if (!options.AllowedDeptIds.IsDefaultOrEmpty || !options.AllowedGroupIds.IsDefaultOrEmpty)
         {
             return PleasanterSessionResult.Error("sessionlink-membership-unsupported");
