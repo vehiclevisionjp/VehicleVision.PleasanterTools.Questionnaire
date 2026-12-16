@@ -11,8 +11,13 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Data.Migrations;
 /// </para>
 /// <para>
 /// <b>既定は「設定済み」（真）。既存の管理者は全員「設定済み」になる</b>（今の動作と同じで、誰も締め出さない）。
-/// 設定の行が無い管理者は「設定済み」と読む（<see cref="IAdminUserSettingsStore.GetPasswordSetAsync"/>）。
+/// 設定の行が無い管理者は「設定済み」と読む。
 /// すでにいる JIT 管理者は、管理画面の切り替えで「未設定」へ直す。
+/// </para>
+/// <para>
+/// <b>今は使っていない列。</b>パスキーの削除（Issue #1148）で判定の用途が無くなり、
+/// 表示と切り替えも Issue #1159 で削除した。本アプリはこの列を読み書きしない。
+/// 適用済みの移行は書き換えないので、列はそのまま残る（NULL 不可・既定は真なので、他の列の保存には影響しない）。
 /// </para>
 /// <para>
 /// <b>番号は M00xx の続き。</b>列を足すだけで、Core の共有表には触れない（<c>AdminUserSettings</c> は M0038 で作った）。

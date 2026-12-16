@@ -28,7 +28,6 @@ public class PleasanterSsoAuthenticatorTests
             time,
             new PleasanterSsoAuthenticator(
                 store,
-                store,
                 hasher,
                 new AdminAuthOptions { TwoFactor = twoFactor },
                 time,
@@ -140,9 +139,6 @@ public class PleasanterSsoAuthenticatorTests
         var (_, passwordHash) = (await harness.Store.FindForLoginAsync(LoginId))!.Value;
         Assert.False(harness.Hasher.Verify(string.Empty, passwordHash).Verified);
         Assert.False(harness.Hasher.Verify(LoginId, passwordHash).Verified);
-
-        // **パスワード未設定の印が付く**（Issue #1086）。一覧で「パスワードなし（SSO のみ）」と分かるようにするため
-        Assert.False(await harness.Store.GetPasswordSetAsync(stored.Id));
     }
 
     [Theory]

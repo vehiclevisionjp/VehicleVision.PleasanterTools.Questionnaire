@@ -138,6 +138,9 @@ public class AdminUserEndToEndTests
         // **まだ受け取っていない。** 一度も入っていないことが分かる
         Assert.True(invited["invitationPending"]!.GetValue<bool>());
         Assert.Null(invited["lastLoginAt"]);
+
+        // 「パスワード設定済み」の印は返さない（Issue #1159 で削除）
+        Assert.False(invited.AsObject().ContainsKey("passwordSet"));
     }
 
     [Fact]
