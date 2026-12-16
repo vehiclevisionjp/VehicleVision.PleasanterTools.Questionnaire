@@ -145,7 +145,7 @@ public sealed class PleasanterSsoAuthenticator(
         if (created is not null)
         {
             // **「パスワード未設定」の印を付ける**（Issue #1086）。上の値は誰も知らないので、
-            // パスワードを「使えるログイン方法」へ数えさせない（最後のパスキーを消した JIT 管理者が、締め出されないように）。
+            // 一覧で「パスワードなし（SSO のみ）」と分かるようにする。
             // 作った直後だけ付ける。**すでに居た管理者の印には触れない**（パスワードで入っている人を未設定にしない）
             await settings.SetPasswordSetAsync(created.Id, false, cancellationToken).ConfigureAwait(false);
             return created;

@@ -55,8 +55,8 @@ public interface IAdminUserSettingsStore
     /// </summary>
     /// <remarks>
     /// <b>ログインの成否には使わない。</b>パスワードで入れるかは、ハッシュの照合だけが決める。
-    /// この印は、パスキーの最後の 1 件を消してよいか（<c>IPasskeyAccounts</c>）を決めるときに、
-    /// パスワードを「使えるログイン方法」へ数えるかだけを決める（Issue #1086）。
+    /// この印は、管理者一覧の表示と「SSO のみ」の切り替え（Issue #1086）にだけ使う。
+    /// 以前はパスキーの最後の 1 件を消してよいかの判定にも使っていたが、パスキーの削除（Issue #1148）で、その用途は無い。
     /// </remarks>
     Task<bool> GetPasswordSetAsync(Guid adminUserId, CancellationToken cancellationToken = default);
 
