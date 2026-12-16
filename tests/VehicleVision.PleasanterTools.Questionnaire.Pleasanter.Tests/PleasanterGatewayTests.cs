@@ -248,6 +248,45 @@ public class PleasanterGatewayTests
         Assert.Empty(stub.Requests);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task APIキーが未設定なら_通信せず_認証の失敗として返す(string apiKey)
+    {
+        // DotNetClient 0.6.0 からは空のキーが ArgumentException になる。BaseUrl の誤りに化けさせない（Issue #1161）
+        var stub = new Stub(_ => Json(HttpStatusCode.OK, OkBody));
+        var gateway = CreateWithApiKey(stub, "https://pleasanter.example.test", apiKey);
+
+        var response = await gateway.CreateAsync(1, Record());
+
+        Assert.Equal(PleasanterErrorKind.Unauthorized, response.ErrorKind);
+        Assert.Null(response.StatusCode);
+        Assert.False(await gateway.CheckConnectionAsync());
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task APIキーが未設定でも_BaseUrlが使えなければ設定の誤りとして例外()
+    {
+        var stub = new Stub(_ => Json(HttpStatusCode.OK, OkBody));
+        var gateway = CreateWithApiKey(stub, "http://pleasanter:8080", string.Empty);
+
+        await Assert.ThrowsAsync<PleasanterConfigurationException>(() => gateway.CreateAsync(1, Record()));
+        await Assert.ThrowsAsync<PleasanterConfigurationException>(() => gateway.CheckConnectionAsync());
+        Assert.Empty(stub.Requests);
+    }
+
+    private static PleasanterGateway CreateWithApiKey(HttpMessageHandler handler, string baseUrl, string apiKey) =>
+        new(
+            new HttpClient(handler),
+            new PleasanterOptions
+            {
+                BaseUrl = baseUrl,
+                ApiKey = apiKey,
+                ApiVersion = 1.1m,
+                ApiKeyUserTimeZoneId = "Asia/Tokyo",
+            });
+
     [Fact]
     public async Task 接続できなければ_Unknown_URLもAPIキーも出さない()
     {
