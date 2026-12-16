@@ -154,12 +154,6 @@ export const ja = {
   'users.confirmDisable': '{loginId} を停止します。停止するとすぐにログアウトされます。よろしいですか？',
   'users.confirmResetTwoFactor':
     '{loginId} の 2 要素認証を解除します。保護が外れ、この操作は記録に残ります。よろしいですか？',
-  'users.passwordless.badge': 'パスワードなし（SSO のみ）',
-  'users.passwordless.set': 'パスワードなしにする',
-  'users.passwordless.unset': 'パスワードありに戻す',
-  'users.passwordless.confirmSet': '{loginId} を「パスワードなし（SSO のみ）」にします。パスワードのハッシュ・ログイン・セッションには触れません。変わるのは、管理者一覧での表示だけです。この操作は監査ログに残ります。よろしいですか？',
-  'users.passwordless.confirmUnset': '{loginId} を「パスワードあり」に戻します。パスワードで入っている人へ印を誤って付けたときだけ戻してください。変わるのは、管理者一覧での表示だけです。この操作は監査ログに残ります。よろしいですか？',
-  'users.passwordless.changed': '{loginId} の「パスワードなし（SSO のみ）」の設定を切り替えました。この操作は監査ログに記録されています。',
   'users.role.Administrator': '特権管理者',
   'users.role.SurveyAdministrator': 'アンケート管理者',
   'users.role.UserAdministrator': 'ユーザ管理者',
