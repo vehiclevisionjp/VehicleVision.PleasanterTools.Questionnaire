@@ -284,6 +284,20 @@ public sealed class SurveyRepository(IDbConnectionFactory connectionFactory) : I
     /// ここで書くと、テンプレートの行を読んで書き戻した拍子に旗が落ちる。
     /// テンプレートを作るのは <see cref="ISurveyDraftStore.SaveAsTemplateAsync"/> だけ。
     /// </remarks>
+    /// <summary>
+    /// 呼び出し側から受け取った時刻を、DB へ渡す形にする（Issue #1152）。**未設定はそのまま。**
+    /// </summary>
+    /// <remarks>
+    /// **ここで必ず <see cref="DbTime.ForDb"/> を通す。** 管理画面の受付期間は
+    /// <see cref="DateTimeOffset.UtcDateTime"/>（種別が <see cref="DateTimeKind.Utc"/>）で届く。
+    /// そのまま Npgsql へ渡すと <c>timestamptz</c> として送られ、
+    /// 時間帯を持たない列へは**セッションの時間帯へ変換してから**格納される。
+    /// サーバが <c>Asia/Tokyo</c> だと 9 時間ずれる。
+    /// 呼び出し側の作法に頼らず、書き込む側で揃える。
+    /// </remarks>
+    private static DateTime? ForDb(DateTime? value) =>
+        value is { } present ? DbTime.ForDb(present) : null;
+
     public async Task SaveAsync(SurveyRecord survey, CancellationToken cancellationToken = default)
     {
         var now = DbTime.UtcNowTruncated();
@@ -315,15 +329,15 @@ public sealed class SurveyRepository(IDbConnectionFactory connectionFactory) : I
                 survey.ResponseJsonColumn,
                 survey.Status,
                 survey.PublishedVersion,
-                survey.AcceptFrom,
-                survey.AcceptTo,
+                AcceptFrom = ForDb(survey.AcceptFrom),
+                AcceptTo = ForDb(survey.AcceptTo),
                 survey.ResponseLimit,
                 survey.SuspendedReason,
-                survey.SuspendedAt,
+                SuspendedAt = ForDb(survey.SuspendedAt),
                 survey.RequireProofOfWork,
                 survey.AllowDraft,
                 survey.AllowEmbedding,
-                survey.ArchivedAt,
+                ArchivedAt = ForDb(survey.ArchivedAt),
                 Now = now,
             },
             cancellationToken: cancellationToken)).ConfigureAwait(false);
@@ -356,15 +370,15 @@ public sealed class SurveyRepository(IDbConnectionFactory connectionFactory) : I
                 survey.ResponseJsonColumn,
                 survey.Status,
                 survey.PublishedVersion,
-                survey.AcceptFrom,
-                survey.AcceptTo,
+                AcceptFrom = ForDb(survey.AcceptFrom),
+                AcceptTo = ForDb(survey.AcceptTo),
                 survey.ResponseLimit,
                 survey.SuspendedReason,
-                survey.SuspendedAt,
+                SuspendedAt = ForDb(survey.SuspendedAt),
                 survey.RequireProofOfWork,
                 survey.AllowDraft,
                 survey.AllowEmbedding,
-                survey.ArchivedAt,
+                ArchivedAt = ForDb(survey.ArchivedAt),
                 Now = now,
             },
             cancellationToken: cancellationToken)).ConfigureAwait(false);
