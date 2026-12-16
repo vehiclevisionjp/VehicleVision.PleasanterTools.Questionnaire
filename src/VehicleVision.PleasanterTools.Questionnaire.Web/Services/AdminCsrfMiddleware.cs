@@ -12,6 +12,8 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 /// </para>
 /// <para>
 /// **ログへ出すのは、拒んだ事実と、ヘッダーの値の種別だけ。** <c>Origin</c> の値・cookie・本文・秘密は出さない。
+/// パスは URL デコード後の値で、改行などの制御文字を含み得る（<c>%0A</c>）ため、<see cref="LogSafe.Text"/> で均してから出す
+/// （CodeQL の <c>cs/log-forging</c>。Issue #1149）。
 /// </para>
 /// </remarks>
 public sealed class AdminCsrfMiddleware(
@@ -26,8 +28,8 @@ public sealed class AdminCsrfMiddleware(
 
         logger.LogWarning(
             "管理 API への別オリジンからの状態変更を拒否しました。method={Method} path={Path} {Reason}",
-            context.Request.Method,
-            context.Request.Path.Value,
+            LogSafe.Text(context.Request.Method),
+            LogSafe.Text(context.Request.Path.Value),
             reason);
 
         context.Response.StatusCode = StatusCodes.Status403Forbidden;

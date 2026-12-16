@@ -258,6 +258,19 @@ public class AdminApiTokenServiceTests
         Assert.Empty(await harness.Service.ListAsync(owner.Id));
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(30, true)]
+    [InlineData(31, false)]
+    [InlineData(-1, false)]
+    public void 期限の日数は_1日以上で上限以下だけ受け付ける(int days, bool expected)
+    {
+        var options = new AdminApiTokenOptions { Enabled = true, MaxDays = 30, DefaultDays = 7 };
+
+        Assert.Equal(expected, options.AcceptsDays(days));
+    }
+
     [Fact]
     public async Task 設定で上限を縮められるが_365日を超えては設定できない()
     {
@@ -723,7 +736,7 @@ public class AdminApiTokenServiceTests
         var keep = await IssueAsync(harness, other, Request(name: "c"));
         await harness.Service.RevokeAsync(first.Record.TokenId, owner.Id, owner.Id, AdminApiTokenRevokeReasons.Owner);
 
-        var revoked = await harness.Service.RevokeAllAsync(owner.Id, owner.Id, AdminApiTokenRevokeReasons.PasswordChanged);
+        var revoked = await harness.Service.RevokeAllAsync(owner.Id, owner.Id, AdminApiTokenRevokeReasons.OwnerLoginChanged);
 
         Assert.Equal(second.Record.Prefix, Assert.Single(revoked).Prefix);
         Assert.False((await harness.Service.ValidateAsync(second.Token, IPAddress.Loopback)).Succeeded);

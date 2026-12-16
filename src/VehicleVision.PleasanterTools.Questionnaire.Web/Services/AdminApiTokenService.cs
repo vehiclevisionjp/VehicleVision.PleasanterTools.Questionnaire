@@ -192,37 +192,14 @@ public sealed class AdminApiTokenService(
             return (AdminApiTokenIssueOutcome.RoleNotAllowed, null);
         }
 
-        var name = request.Name?.Trim() ?? string.Empty;
-        if (name.Length is 0 or > MaxNameLength || name.Any(char.IsControl))
+        // 入力の検証は、結果の列挙値だけを返す関数にまとめる（入力の値で直に分岐しない）
+        var (validation, input) = ValidateIssueInput(request, owner.Role, options);
+        if (validation != AdminApiTokenIssueOutcome.Issued || input is null)
         {
-            return (AdminApiTokenIssueOutcome.NameInvalid, null);
+            return (validation, null);
         }
 
-        var scopes = (request.Scopes ?? []).Distinct(StringComparer.Ordinal).ToList();
-        if (scopes.Count == 0 || scopes.Any(scope => !AdminApiTokenScopes.IsAllowed(scope)))
-        {
-            return (AdminApiTokenIssueOutcome.ScopesInvalid, null);
-        }
-
-        // **自分の権限を超えるスコープは付けられない**（編集者は公開を付けられない）
-        var issuable = AdminApiTokenScopes.IssuableFor(owner.Role);
-        if (scopes.Any(scope => !issuable.Contains(scope)))
-        {
-            return (AdminApiTokenIssueOutcome.ScopeExceedsRole, null);
-        }
-
-        // **期限は必須。** 指定しなければ既定。0 以下・上限超えは断る。無期限は作れない
-        var days = request.ExpiresInDays ?? options.DefaultDays;
-        if (days < 1 || days > options.MaxDays)
-        {
-            return (AdminApiTokenIssueOutcome.ExpiryInvalid, null);
-        }
-
-        var ipAllowList = AdminApiTokenScopes.NormalizeIpAllowList(request.IpAllowList);
-        if (ipAllowList is null)
-        {
-            return (AdminApiTokenIssueOutcome.IpAllowListInvalid, null);
-        }
+        var (name, scopes, days, ipAllowList) = input;
 
         var reauth = await ReauthenticateAsync(ownerId, reauthentication, cancellationToken).ConfigureAwait(false);
         if (reauth != AdminApiTokenIssueOutcome.Issued)
@@ -273,6 +250,53 @@ public sealed class AdminApiTokenService(
             tokenId, ownerId, name, secret.Prefix, scopes, ipAllowList, now, expiresAt, null, null, null, null, null);
         return (AdminApiTokenIssueOutcome.Issued, new IssuedAdminApiToken(record, secret.Plain));
     }
+
+    /// <summary>発行の入力（名前・スコープ・期限・IP 許可リスト）を検証して整える。DB には触れない。</summary>
+    private static (AdminApiTokenIssueOutcome Outcome, ValidatedIssueInput? Input) ValidateIssueInput(
+        AdminApiTokenIssueRequest request,
+        string? role,
+        AdminApiTokenOptions options)
+    {
+        var name = request.Name?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > MaxNameLength || name.Any(char.IsControl))
+        {
+            return (AdminApiTokenIssueOutcome.NameInvalid, null);
+        }
+
+        var scopes = (request.Scopes ?? []).Distinct(StringComparer.Ordinal).ToList();
+        if (scopes.Count == 0 || scopes.Any(scope => !AdminApiTokenScopes.IsAllowed(scope)))
+        {
+            return (AdminApiTokenIssueOutcome.ScopesInvalid, null);
+        }
+
+        // **自分の権限を超えるスコープは付けられない**（編集者は公開を付けられない）
+        var issuable = AdminApiTokenScopes.IssuableFor(role);
+        if (scopes.Any(scope => !issuable.Contains(scope)))
+        {
+            return (AdminApiTokenIssueOutcome.ScopeExceedsRole, null);
+        }
+
+        // **期限は必須。** 指定しなければ既定。0 以下・上限超えは断る。無期限は作れない
+        var days = request.ExpiresInDays ?? options.DefaultDays;
+        if (!options.AcceptsDays(days))
+        {
+            return (AdminApiTokenIssueOutcome.ExpiryInvalid, null);
+        }
+
+        var ipAllowList = AdminApiTokenScopes.NormalizeIpAllowList(request.IpAllowList);
+        if (ipAllowList is null)
+        {
+            return (AdminApiTokenIssueOutcome.IpAllowListInvalid, null);
+        }
+
+        return (AdminApiTokenIssueOutcome.Issued, new ValidatedIssueInput(name, scopes, days, ipAllowList));
+    }
+
+    private sealed record ValidatedIssueInput(
+        string Name,
+        List<string> Scopes,
+        int Days,
+        IReadOnlyList<string> IpAllowList);
 
     /// <summary>持ち主のトークンの一覧（新しい順。失効・期限切れを含む）。<b>値は含まない。</b></summary>
     public Task<IReadOnlyList<AdminApiTokenRecord>> ListAsync(
