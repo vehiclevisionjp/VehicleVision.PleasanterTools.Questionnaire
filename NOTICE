@@ -70,7 +70,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
   VehicleVision.PleasanterTools.Core.Web 0.6.1 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （Web 層の部品。Pleasanter の本人確認と SSO・SAML の設定読み取り・検証、管理画面のパスキー（WebAuthn）の API（本アプリは Issue #1148 でパスキーを削除したため、使わない）。
       ASP.NET Core の共有フレームワークを使い、NuGet の依存は Otp.NET と、0.3.0 から Fido2 を推移的に伴う。0.4.0 から Core.Security 0.4.0 を推移的に伴う。Issue #706）
-  VehicleVision.PleasanterTools.SessionLink 0.1.1 / LGPL-3.0-or-later・AGPL-3.0-or-later・商用（自社） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
+  VehicleVision.PleasanterTools.SessionLink 0.4.0 / LGPL-3.0-or-later・AGPL-3.0-or-later・商用（自社） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
     （既存管理者のセッション確認で選択できる共通部品。組み込み先への提供条件は同部品の LICENSE-COMMERCIAL.md を参照）
   VehicleVision.PleasanterTools.Core.Security 0.6.1 / AGPL-3.0-or-later または商用（自社。Core リポジトリ） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
     （暗号化の部品。Core.Web 0.4.0 から推移的に伴い、0.5.0 から本アプリも直接参照する（Issue #1102）。NuGet の依存は無い。Core.Web の SecretProtector はこれへ委譲する。Core#233。参照日 2026-11-29）
@@ -85,9 +85,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
       本アプリの依存グラフには現れない。
       NSec.Cryptography は、ネイティブの libsodium 1.0.20.1（ISC。寛容ライセンス。https://www.nuget.org/packages/libsodium/1.0.20.1）を
       NuGet パッケージの runtimes（win-x64 / linux-x64 ほか）として伴う。Pleasanter 本体の Fido2 の実装は取り込んでいない）
-  VehicleVision.PleasanterTools.DotNetClient 0.5.0 / LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient
+  VehicleVision.PleasanterTools.DotNetClient 0.7.0 / LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社） / https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient
     （Pleasanter の標準 Web API クライアント。回答・サイト設定の送受信（`Questionnaire.Pleasanter` の `PleasanterGateway`）が使う。
-      NuGet では PackageLicenseFile で LICENSING.md を表示し、SPDX の式は持たない。推移的な依存は無い。
+      NuGet では PackageLicenseFile で LICENSING.md を表示し、SPDX の式は持たない。第三者の推移的な依存は無い。
+      当社の共通部品 Core.Contracts（環境変数名などの定数だけ）を推移的に伴う（0.7.0 は 0.3.0。Core 0.6.1 と同じ版に解決される。Issue #1161、参照日 2026-12-16）。
       本リポジトリ（AGPL ＋ 商用のデュアル）の A（AGPL）では DotNetClient も AGPL で、B（商用）では組み込まれた DotNetClient を商用ライセンスに含める。
       VehicleVision.PleasanterTools の各ツールが組み込む場合は、呼び出し元と一体として扱う（LICENSING.md の「例外: 当社の共通部品 DotNetClient」。2026-11-04 の決定）。
       LGPL・COPYING は別に同梱しない（一体として扱うため）。Issue #844。参照日 2026-11-04）

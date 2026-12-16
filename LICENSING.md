@@ -156,7 +156,7 @@ SessionLink は、VehicleVision.PleasanterTools の各ツールへ組み込ん�
 組み込み先の商用契約を結んだ方には、組み込まれた SessionLink も同じ条件で提供します。
 詳細は [SessionLink の商用ライセンス][sessionlink-commercial-license] を参照してください。
 
-[sessionlink-commercial-license]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/v0.1.1/LICENSE-COMMERCIAL.md
+[sessionlink-commercial-license]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink/blob/v0.4.0/LICENSE-COMMERCIAL.md
 
 ## 当社の共通部品との組み合わせ
 

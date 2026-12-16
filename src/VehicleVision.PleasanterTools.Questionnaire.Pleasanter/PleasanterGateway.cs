@@ -52,6 +52,9 @@ public sealed class PleasanterGateway(
     HttpClient httpClient,
     IPleasanterOptionsProvider optionsProvider)
 {
+    /// <summary>API キーが未設定のとき、BaseUrl だけを検査するための仮の値。通信には使わない。</summary>
+    private const string UnsetApiKeyPlaceholder = "unset";
+
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.Never,
@@ -63,11 +66,18 @@ public sealed class PleasanterGateway(
     }
 
     /// <summary>接続先へ到達し、API キーが拒否されないことを確かめる。</summary>
+    /// <remarks>API キーが未設定なら、通信せずに <c>false</c>（認証の失敗と同じ扱い）。</remarks>
     /// <exception cref="PleasanterConfigurationException"><c>BaseUrl</c> が使えない形のとき（通信しない）。</exception>
     public async Task<bool> CheckConnectionAsync(CancellationToken cancellationToken = default)
     {
         var options = await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false);
-        return await CreateClient(options).CheckConnectionAsync(cancellationToken).ConfigureAwait(false);
+        var client = CreateClient(options);
+        if (client is null)
+        {
+            return false;
+        }
+
+        return await client.CheckConnectionAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>レコードを作る。</summary>
@@ -172,6 +182,11 @@ public sealed class PleasanterGateway(
     {
         var options = await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false);
         var client = CreateClient(options);
+        if (client is null)
+        {
+            // API キーが未設定。通信せず、認証の失敗として返す（CreateClient の注記）
+            return new PleasanterResponse(PleasanterErrorKind.Unauthorized);
+        }
 
         var payload = JsonSerializer.SerializeToNode(body, SerializerOptions) as JsonObject ?? [];
 
@@ -180,22 +195,46 @@ public sealed class PleasanterGateway(
         return await client.PostJsonAsync(path, payload, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>接続設定から DotNetClient を作る。<c>BaseUrl</c> が使えない形なら <see cref="PleasanterConfigurationException"/>（呼び出しごとに検査する）。</summary>
+    /// <summary>
+    /// 接続設定から DotNetClient を作る。<c>BaseUrl</c> が使えない形なら <see cref="PleasanterConfigurationException"/>（呼び出しごとに検査する）。
+    /// API キーが未設定（空・空白だけ）なら <c>null</c>。
+    /// </summary>
     /// <remarks>
-    /// **接続設定は管理画面で変えられる**ので、クライアントは呼び出しごとに作る（軽い。<see cref="HttpClient"/> は使い回す）。
+    /// <para>**接続設定は管理画面で変えられる**ので、クライアントは呼び出しごとに作る（軽い。<see cref="HttpClient"/> は使い回す）。</para>
+    /// <para>
+    /// **API キーの未設定は、BaseUrl の誤りと分けて扱う**（Issue #1161）。<c>QUESTIONNAIRE_PLEASANTER_APIKEY</c> の既定は空で、
+    /// 導入の直後はこの状態で動く。DotNetClient 0.6.0 からは、API キーも認証 Cookie も無いと <c>Validate()</c> が
+    /// <see cref="ArgumentException"/> を投げるため、そのままでは「BaseUrl が使えない」（<see cref="PleasanterConfigurationException"/>）に化ける。
+    /// 0.5.0 までは空のキーのまま送り、Pleasanter の認証の失敗として扱っていたので、**通信はせず、同じ分類（認証の失敗）を返す。**
+    /// BaseUrl の検査は、キーの有無より先に行う（BaseUrl も誤っていれば、従来どおり設定の誤り）。
+    /// </para>
     /// </remarks>
-    private Dnc.PleasanterApiClient CreateClient(PleasanterOptions options)
+    private Dnc.PleasanterApiClient? CreateClient(PleasanterOptions options)
     {
-        var dncOptions = new Dnc.PleasanterOptions
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
         {
-            BaseUrl = options.BaseUrl.TrimEnd('/'),
-            ApiKey = options.ApiKey,
-            ApiVersion = options.ApiVersion,
-            Timeout = options.Timeout,
-            DetectServerVersion = false,
-            AllowInsecureHttp = options.AllowInsecureHttp,
-        };
+            // BaseUrl だけを検査するため、仮のキーで検査する。このキーで通信はしない
+            ValidateOrThrow(CreateDncOptions(options, UnsetApiKeyPlaceholder));
+            return null;
+        }
 
+        var dncOptions = CreateDncOptions(options, options.ApiKey);
+        ValidateOrThrow(dncOptions);
+        return new Dnc.PleasanterApiClient(httpClient, dncOptions);
+    }
+
+    private static Dnc.PleasanterOptions CreateDncOptions(PleasanterOptions options, string apiKey) => new()
+    {
+        BaseUrl = options.BaseUrl.TrimEnd('/'),
+        ApiKey = apiKey,
+        ApiVersion = options.ApiVersion,
+        Timeout = options.Timeout,
+        DetectServerVersion = false,
+        AllowInsecureHttp = options.AllowInsecureHttp,
+    };
+
+    private static void ValidateOrThrow(Dnc.PleasanterOptions dncOptions)
+    {
         try
         {
             // DotNetClient の例外の文言は理由だけで、URL も API キーも含まない。それでも内側の例外にはしない（固定の文言だけを出す）
@@ -205,8 +244,6 @@ public sealed class PleasanterGateway(
         {
             throw new PleasanterConfigurationException();
         }
-
-        return new Dnc.PleasanterApiClient(httpClient, dncOptions);
     }
 }
 
