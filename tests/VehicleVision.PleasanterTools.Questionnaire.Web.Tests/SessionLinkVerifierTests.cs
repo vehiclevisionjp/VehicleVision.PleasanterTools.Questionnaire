@@ -95,7 +95,8 @@ public sealed class SessionLinkVerifierTests
     }
 
     // SessionLink 0.4.0 から、Cookie の値 1 つあたり 4096 文字を超えると転送しない（未ログインの扱い）。
-    // ASP.NET Core の Cookie は 4050 文字ごとに分割されるので、Pleasanter の認証 Cookie はこの上限に届かない
+    // ASP.NET Core の Cookie は 4050 文字ごとに分割されるので、Pleasanter の認証 Cookie はこの上限に届かない。
+    // 0.6.0 から、このときの FailureReason は NoCookie になったが、本アプリは Status だけで分類する（Issue #1163）
     [Fact]
     public async Task TreatsOverlongCookieValueAsNotLoggedIn()
     {
@@ -106,6 +107,24 @@ public sealed class SessionLinkVerifierTests
         Assert.Equal(PleasanterSessionStatus.Unauthenticated, result.Status);
         Assert.Equal("sessionlink-not-logged-in", result.Reason);
         Assert.Equal(0, upstream.Requests);
+    }
+
+    // SessionLink 0.6.0 で、未ログインの FailureReason が None から NoCookie（転送できる Cookie なし）・
+    // Unauthorized（HTTP 401）に分かれた。本アプリの理由の印は、どちらも従来どおり sessionlink-not-logged-in（Issue #1163）
+    [Theory]
+    [InlineData("", HttpStatusCode.OK, 0)]
+    [InlineData("Pleasanter_SessionGuid=x; q.admin=y", HttpStatusCode.OK, 0)]
+    [InlineData(LoginCookie, HttpStatusCode.Unauthorized, 1)]
+    public async Task KeepsNotLoggedInReasonForNoCookieAndUnauthorized(
+        string cookie, HttpStatusCode status, int expectedRequests)
+    {
+        using var upstream = new StubHandler(status, "{}");
+        var result = await new SessionLinkVerifier(upstream, 7).VerifyAsync(cookie, Options());
+
+        Assert.Equal(PleasanterSessionStatus.Unauthenticated, result.Status);
+        Assert.Equal("sessionlink-not-logged-in", result.Reason);
+        Assert.Null(result.Identity);
+        Assert.Equal(expectedRequests, upstream.Requests);
     }
 
     [Fact]
