@@ -3,7 +3,7 @@
   import LookupControl from '../../components/LookupControl.svelte';
   import { answerWithValue } from '../../lib/lookup';
   import NoteContent from '../../components/NoteContent.svelte';
-  import { toSteps, tracePath } from '../../lib/flow';
+  import { conditionSatisfied, toSteps, tracePath } from '../../lib/flow';
   import { applyShuffle, createShuffleSeed } from '../../lib/shuffle';
   import { translator } from '../../lib/i18n/messages';
   import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, type Language } from '../../lib/i18n/language';
@@ -208,6 +208,9 @@
   const steps = $derived(toSteps(path, definition.displayMode));
   const currentStep = $derived(steps[Math.min(stepIndex, Math.max(steps.length - 1, 0))]);
   const isLastStep = $derived(stepIndex >= steps.length - 1);
+  const next = $derived(currentStep?.page.buttons?.next);
+  const nextVisible = $derived(conditionSatisfied(next?.visibleWhen, answers, path.visible));
+  const nextEnabled = $derived(conditionSatisfied(next?.enabledWhen, answers, path.visible));
 
   /**
    * プレビューでも並べ替えを掛ける（Issue #103）。**回答者が見るとおりに見せるため。**
@@ -321,6 +324,12 @@
   }
 </script>
 
+{#snippet nextAction()}
+  <button type="button" onclick={goNext} disabled={!nextEnabled}>
+    {text(next?.label, language, definition.fallbackLanguage).trim() || t('preview.next')}
+  </button>
+{/snippet}
+
 <section class="preview">
   <header class="head">
     <button type="button" class="secondary" onclick={onclose}>{t('preview.close')}</button>
@@ -395,6 +404,11 @@
       <!-- **飾り。** 回答画面と同じく `alt` は空にする -->
       {#if headerImageUrl}
         <img class="header-image" src={headerImageUrl} alt="" />
+      {/if}
+      {#if previewMode === 'response' && currentStep?.page.buttons?.showNextAtTop && !isLastStep && nextVisible}
+        <div class="top-next">
+          {@render nextAction()}
+        </div>
       {/if}
       <h2>{text(definition.title, language, definition.fallbackLanguage)}</h2>
       {#if definition.description}
@@ -521,8 +535,8 @@
         {#if isLastStep}
           <!-- **送信のボタンは出さない。** 押せるボタンがあると、押した人は送れたと思う -->
           <span class="end">{t('preview.end')}</span>
-        {:else}
-          <button type="button" onclick={goNext}>{text(currentStep?.page.buttons?.next?.label, language, definition.fallbackLanguage).trim() || t('preview.next')}</button>
+        {:else if nextVisible}
+          {@render nextAction()}
         {/if}
       </nav>
     {/if}
@@ -673,6 +687,12 @@
     margin: 0.35rem 0 0;
     color: var(--muted);
     font-size: 0.8rem;
+  }
+
+  .top-next {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-4);
   }
 
   .actions {
