@@ -5,14 +5,14 @@
 
 **既定は無効。** 設定しなければ、これまでどおりログイン ID とパスワード（＋ 2 要素）、または SAML だけになる。
 
-- 実装: `src/VehicleVision.PleasanterTools.Questionnaire.Web/Services/PleasanterSsoOptions.cs`、
-  `Services/PleasanterSsoOptionsProvider.cs`、`Services/PleasanterSessionVerification.cs`、
-  `Services/PleasanterApiConnectionSource.cs`、
+- 実装: `src/VehicleVision.PleasanterTools.Questionnaire.Web/Services/PleasanterSsoSettings.cs`、
+  `Services/PleasanterSsoOptionsProvider.cs`、`Services/PleasanterSsoVerifier.cs`、
   `Services/PleasanterSsoAuthenticator.cs`、`Services/PleasanterSsoSessionRevalidator.cs`、
   `Endpoints/AdminPleasanterSsoEndpoints.cs`
-- 本人確認の問い合わせ（検証サービス）: Core.Web（NuGet `VehicleVision.PleasanterTools.Core.Web`）の
-  [`PleasanterSessionVerifier.cs`](https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/v0.1.0-preview.11/src/VehicleVision.PleasanterTools.Core.Web/PleasanterSessionVerifier.cs)。
-  本アプリの実装を基準に Core へ移した（Issue #706）。本アプリは鍵・設定名・ログのカテゴリと接続設定を渡す
+- 本人確認の問い合わせと設定の読み取り・検証: SessionLink（NuGet `VehicleVision.PleasanterTools.SessionLink` 0.7.0）の
+  `PleasanterSsoClient`・`PleasanterSsoAdminSettings`・`PleasanterSsoOptions`。
+  当初は本アプリの実装を Core.Web へ移していた（Issue #706）が、Pleasanter のログインは SessionLink へ集約した（Issue #1171）。
+  本アプリは鍵の接頭辞・ログのカテゴリ・Cookie の接頭辞を渡す
 - 保存先: `src/VehicleVision.PleasanterTools.Questionnaire.Data/PleasanterSsoSettingStore.cs`、
   `Migrations/M0032_PleasanterSsoSettings.cs`
 - 画面: `src/VehicleVision.PleasanterTools.Questionnaire.Frontend/src/admin/components/SignInPanel.svelte`、
@@ -33,7 +33,7 @@
 | 起点 | 本アプリのログイン画面の「Pleasanter でログイン」ボタン。**ログイン画面を開いた時点で一度だけ黙って確かめ、既に Pleasanter にログインしていればそのまま入る** |
 | Pleasanter 未ログインのとき | Pleasanter のログイン画面を別窓で開き、2 秒ごとに確かめる。ログインが済むと自動で入る（最長 5 分） |
 | 利用者の突き合わせ | **ログイン ID**（Pleasanter の `LoginId` を本アプリのログイン ID として扱う。SAML と同じ） |
-| 本人の確かめ方 | **標準の API**: `/api/users/get` を 1 回、読むだけ。利用者の API 利用が禁止されていれば本アプリの API キーで引き直す（[2.3](#23-利用者の-api-利用を禁止しているとき)） |
+| 本人の確かめ方 | **標準の API**: `/api/users/get` を 1 回、読むだけ。**利用者の API 利用が禁止されている（403）と入れない**（[2.3](#23-利用者の-api-利用を禁止しているとき)） |
 | 未登録の利用者 | **拒絶**（既定）か **その場で登録**（JIT）を選べる。JIT の役割も選べる。許可する組織・グループが空の場合は自動登録しない |
 | Pleasanter 側の 2 要素 | **終えた人しか通らない**（TOTP・メールのワンタイムパスワードとも実機で確認。[6 章](#6-2-要素認証の扱い)） |
 | 本アプリの 2 要素 | **SAML と同じ扱い**（登録済みなら通す、`required` なら登録させる） |
@@ -42,14 +42,11 @@
 | 設定の反映 | DB の設定は**再起動なし**で反映する（30 秒以内） |
 | 設定できる人 | `Administrator` だけ（権限 `settings.pleasanterSso`） |
 
-### SessionLink を使う場合
+### SessionLink の切り替えは廃止した
 
-外部設定 `QUESTIONNAIRE_PLEASANTERSSO_USE_SESSIONLINK=true` で、本人確認に SessionLink を使います。
-同時に `QUESTIONNAIRE_PLEASANTERSSO_SESSIONLINK_TENANT_ID` へ利用するテナント ID を指定します。
-Questionnaire に登録済みの管理者に使えます。標準のログイン Cookie
-（`.AspNetCore.Cookies`）を HTTPS の Pleasanter へ送り、本人とテナントを確認します。
-このモードでは組織・グループの指定、API 利用不可時の代替経路、API キーの発行は使えません。
-未確認ユーザーを登録せず、既存管理者の役割・2 要素認証とセッション再検証は引き続き適用します。
+本人確認は SessionLink の 1 本です（Issue #1171）。旧版の外部設定
+`QUESTIONNAIRE_PLEASANTERSSO_USE_SESSIONLINK` と `QUESTIONNAIRE_PLEASANTERSSO_SESSIONLINK_TENANT_ID` は読みません
+（βの間は旧設定の読み替えをしない）。テナントは、Pleasanter が返した本人の行の `TenantId` を使います。
 
 ## 2. 仕組み
 
@@ -113,6 +110,8 @@ sequenceDiagram
 
 ### 2.2 実機での確認（`tools/pleasanter-testenv`、Pleasanter 1.5.8.1 ＋ SQL Server 2025）
 
+> 以下の「代わりの経路」（`sessions/set` と API キー）は、Issue #1171 で廃止した。当時の確認の記録として残す。
+
 **`users/get` と代わりの経路（2026-09-25）:**
 
 | 手順 | 結果 |
@@ -127,8 +126,8 @@ sequenceDiagram
 | **TOTP 有効**・パスワードだけ通した段階 | 401（`Pleasanter_SessionGuid` しか無い） |
 | **TOTP 有効**・コード入力後 | 200、本人 |
 
-いずれも本アプリの検証サービス（`PleasanterSessionVerifier`）に実際の cookie を渡して確かめた
-（当時は本アプリの実装。Issue #706 で同じ判定のまま Core.Web へ移した）。
+いずれも当時の本アプリの検証サービス（`PleasanterSessionVerifier`）に実際の cookie を渡して確かめた
+（当時は本アプリの実装。Issue #706 で Core.Web へ移し、Issue #1171 で SessionLink へ置き換えた）。
 
 **2026-09-24 の確認（当時は本人確認に拡張 SQL を使っていた。拡張 SQL の方式はその後削除した）:**
 cookie の認証（`context.Authenticated`）と本アプリ側の流れは本人確認の問い合わせに依らないため、
@@ -145,45 +144,21 @@ cookie の認証（`context.Authenticated`）と本アプリ側の流れは本�
 ### 2.3 利用者の API 利用を禁止しているとき
 
 `User.json` の `DisableApi` や利用者ごとの API 禁止を使っていると、利用者の cookie で呼んだ
-`/api/users/get` は **403** になる（2.1 の表）。このときは次のように扱う。
+`/api/users/get` は **403** になる（2.1 の表）。**このとき、その利用者は入れない。**
 
-| 本アプリの Pleasanter 接続設定 | 扱い |
-| --- | --- |
-| `QUESTIONNAIRE_PLEASANTER_BASEURL` と `QUESTIONNAIRE_PLEASANTER_APIKEY` がある | **代わりの経路**で本人を確かめる（下の 2 回） |
-| API キーが無い | **接続不可**（`http-403`）。ログに設定を案内する警告を出す。API キーを設定する |
+- 画面は「Pleasanter の API の利用が許可されていないため、ログインできません。Pleasanter の管理者へ API 利用の許可を依頼してください。」と案内する
+  （確認の入口は 403・`code=api-unavailable`）
+- 操作の記録の理由は `api-unavailable`（SessionLink の `ApiUnavailable` に対応）
+- **本アプリの API キーで代わりに確かめる経路（`sessions/set` と `users/{id}/get`）は廃止した**（Issue #1171）。
+  許可する組織・グループの判定も、利用者本人の cookie で所属を取る（API キーを使わない）
+- 許可できない運用では、SAML など別のログイン方法を使う
 
-**本アプリは回答を Pleasanter へ書くために API キーを必ず持つ**（`QUESTIONNAIRE_PLEASANTER_APIKEY`）ので、
-代わりの経路のために新しく用意するものは無い。「API キーが無い」は、接続設定を済ませる前の構成でだけ起きる。
-
-代わりの経路:
-
-1. **cookie を転送して** `POST {内部 URL}/api/sessions/set` を呼ぶ
-   （本文 `{"ApiVersion":1.1,"SessionKey":"VehicleVision.Questionnaire.SsoProbe","SessionValue":"<UNIX 時刻>"}`）。
-   応答 `{"StatusCode":200,"Response":{"UserId":2,...}}` から利用者 ID を得る。sessions の API は API 利用の禁止を見ない。
-   **401 はここでも「未ログイン」**
-2. **本アプリの API キーで** `POST {QUESTIONNAIRE_PLEASANTER_BASEURL}/api/users/{UserId}/get` を呼び、
-   `TenantId`・`LoginId`・`Name` を得る。**この要求には cookie を付けない。**
-   **1 行ちょうど・`TotalCount` 1・1 回目と同じ `UserId`** でなければ成功にしない
-
-- **`sessions/set` は Pleasanter のセッションごとに小さな値を 1 つ書く。** `SavePerUser` を付けないので
-  Pleasanter のセッションと一緒に消える。値に意味は無く、応答から利用者 ID を読むためだけに書く
-- **2 回目に本アプリの API キーを使う理由。** `users/get` は API 利用の禁止を必ず確かめる。
-  利用者本人の cookie では禁止に当たるので、API の利用を許された本アプリの接続用アカウントのキーで引く
-- **API キーは本アプリの接続設定の URL（回答を送っている先）へだけ送る。** 内部 URL へは送らない。
-  内部 URL を書き換えられてもキーが外へ出ないようにするため。**内部 URL と接続設定の URL は同じ Pleasanter を指すこと**
-- **API キーの持ち主と同じテナントの利用者しか引けない**（`users/get` がテナントで絞る）。
-  **複数テナントの Pleasanter でも、テナントと本アプリの配置は 1 対 1**（1 つの本アプリは 1 つのテナントの
-  API キーで回答を書く）なので、キーの持ち主と利用者のテナントは一致する。
-  別テナントの利用者が来たときは `user-no-row` の接続不可になり、通さない
-- **API キーの問い合わせの 401・403 は「未ログイン」ではなく接続不可**（キーの誤りや、キーの持ち主の API 禁止）
-- **時間切れ（`TIMEOUTSECONDS`）は 3 回の合計に掛かる**
-- ⚠️ **代わりの経路は `sessions/set` の応答に載る利用者 ID に頼っている。** API を禁止した環境では、
-  Pleasanter の版を上げたら接続の試験（7.2）で本人が返ることを確かめ直すこと
+**Pleasanter のログインを使う利用者には、API の利用を許可しておくこと。**
+（旧版では、本アプリの API キーで代わりに確かめられたため、API を禁止したまま使えた。更新前に確認する）
 
 ## 3. 決めていること（変えないこと）
 
-- ⚠️ **Pleasanter の API キーをブラウザへ渡さない**（規約 8）。**cookie を転送する問い合わせに API キーを載せない。**
-  API キーは 2.3 の代わりの経路とグループの所属確認に使い、そのときは cookie を送らない。宛先は本アプリの接続設定の URL だけ
+- ⚠️ **Pleasanter の API キーをブラウザへ渡さない**（規約 8）。**本人確認・所属の確認に API キーは使わない**（Issue #1171。cookie だけで問い合わせる）
 - ⚠️ **本アプリの cookie（`q.` で始まるもの）は Pleasanter へ送らない。** 設定で `q` や `q.admin` を
   転送対象に書くことも拒否する
 - ⚠️ **成功と判断するのは、JSON の業務ステータスが 200 で、TenantId・UserId（1 以上の整数）・LoginId が
@@ -192,7 +167,7 @@ cookie の認証（`context.Authenticated`）と本アプリ側の流れは本�
   すべて「接続不可」で、**決して成功にしない。** cookie を転送した問い合わせの 401（HTTP でも業務ステータスでも）だけが「未ログイン」
 - **cookie を覚えない・転送を追わない HttpClient を使う**（`UseCookies=false`、`AllowAutoRedirect=false`）。
   cookie は要求ごとに `Cookie` ヘッダで付ける。ある管理者の cookie を別の管理者の問い合わせへ混ぜない
-- **cookie の値と API キーはログへ出さない。** 転送した個数と応答の状態・時間だけを残す
+- **cookie の値はログへ出さない。** 転送した個数と応答の状態・時間だけを残す
 - **内部 URL はサーバ間の問い合わせにだけ使う。** 画面へ返すのはログイン・ログアウト画面の URL だけ
 - **最初の管理者を Pleasanter から作らせない。** 管理者が 0 人の間、確認の入口は 409 を返し、
   最初の管理者を作る画面にボタンも出さない（SAML と同じ理由。誰でも全権を取れてしまう）
@@ -266,17 +241,15 @@ curl -s -b jar.txt -H "Content-Type: application/json" \
 
 ### 5.2 利用者の API 利用を禁止している Pleasanter
 
-`User.json` の `DisableApi` などで利用者の API 利用を禁止していても、本アプリの Pleasanter 接続設定
-（`QUESTIONNAIRE_PLEASANTER_BASEURL`・`QUESTIONNAIRE_PLEASANTER_APIKEY`）があれば動く（2.3）。
-回答の送信のために既に設定しているので、追加の作業は無い。キーの持ち主には API の利用を許しておく
-（`DisableApi` のときは利用者の `AllowApi`。回答の送信にも要る）。
+`User.json` の `DisableApi` などで利用者の API 利用を禁止していると、その利用者は Pleasanter のログインで入れない（2.3）。
+Pleasanter のログインを使う利用者には、API の利用を許可する（`DisableApi` のときは利用者の `AllowApi`）。
 
 ## 6. 2 要素認証の扱い
 
 ### 6.1 Pleasanter 側の 2 要素（TOTP・メールのワンタイムパスワード）
 
 **Pleasanter は 2 要素を終えるまで認証 cookie を出さない**（2.1 の表）。パスワードだけ通した段階では
-`Pleasanter_SessionGuid` しか無く、`users/get`・`sessions/set` とも 401 になる。
+`Pleasanter_SessionGuid` しか無く、`users/get` は 401 になる。
 どちらも同じ「認証されているか」の判定（`context.Authenticated`）を通るため。**本アプリは何もしなくても、
 Pleasanter の 2 要素を終えた人しか通さない**（2.2 の表。`users/get` で TOTP を手で確認済み。
 メールのワンタイムパスワードは、`users/get` で端から端までの自動試験 `PleasanterSsoEndToEndTests` が
@@ -325,13 +298,14 @@ SAML と同じ。**外部設定（環境変数・`App_Data/Parameters` など）
 | `QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL` | 本アプリのサーバから Pleasanter へ届く URL（**有効時は必須**） | なし |
 | `QUESTIONNAIRE_PLEASANTERSSO_LOGINURL` | ブラウザで開く Pleasanter のログイン画面（**有効時は必須**。`/users/login` など） | なし |
 | `QUESTIONNAIRE_PLEASANTERSSO_LOGOUTURL` | 本アプリのログアウト後に開く Pleasanter のログアウト画面（`/users/logout` など） | なし（本アプリだけ落とす） |
-| `QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES` | 転送する cookie の名前（前方一致、カンマ区切り） | `.AspNetCore.Cookies,Pleasanter_SessionGuid` |
+| `QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES` | 転送する cookie の名前（**完全一致**、カンマ区切り。分割された `C1`… も対象） | `.AspNetCore.Cookies` |
 | `QUESTIONNAIRE_PLEASANTERSSO_UNKNOWNUSER` | 未登録の利用者（`Reject` / `Register`） | `Reject` |
 | `QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDDEPTIDS` | 許可する組織 ID（正の整数、カンマまたは改行区切り、64 件・1024 文字以内） | 空 |
 | `QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDGROUPIDS` | 許可するグループ ID（形式と上限は組織と同じ） | 空 |
 | `QUESTIONNAIRE_PLEASANTERSSO_REGISTERROLE` | JIT で作るときの役割 | `Editor` |
 | `QUESTIONNAIRE_PLEASANTERSSO_REVALIDATEMINUTES` | 確かめ直す間隔（分、1〜60） | `5` |
 | `QUESTIONNAIRE_PLEASANTERSSO_TIMEOUTSECONDS` | 問い合わせを待つ時間（秒、1〜30） | `5` |
+| `QUESTIONNAIRE_PLEASANTERSSO_ALLOWINTERNALHTTP` | 内部 URL に http を許す（`true` / `false`）。**外部設定だけ**（画面・DB には無い） | `false` |
 
 **ログイン画面のボタンの文言は固定。** 「Pleasanter でログイン」を、画面の言語ごとの翻訳で出す（設定では変えられない。Issue #1079）。
 旧版の `QUESTIONNAIRE_PLEASANTERSSO_BUTTONLABEL`・`Authentication.json` の `PleasanterSsoButtonLabel`・
@@ -339,13 +313,13 @@ Helm の `config.pleasanterSso.buttonLabel` は読まない。環境変数やフ
 起動時に無視した旨の警告を 1 回だけ記録へ出す。**設定から削除すること**（Helm は schema で止まるので、`values` から消す）。
 DB の `PleasanterSsoSettings.ButtonLabel` 列は残してあるが、読み書きしない。
 
-- **内部 URL は Pleasanter へ直接つないでよい**（例 `http://127.0.0.1:8080/`）。cookie はホスト名に
+- **内部 URL は Pleasanter へ直接つないでよい**（例 `http://127.0.0.1:8080/`。
+  http は `QUESTIONNAIRE_PLEASANTERSSO_ALLOWINTERNALHTTP=true` が要る）。cookie はホスト名に
   結び付いた値ではないので、リバースプロキシを経由しなくても Pleasanter は同じ人と判断する。
   Pleasanter をサブパスに置いているなら、そのパスまで含める
-- **認証 cookie は分割されることがある**（`.AspNetCore.CookiesC1`、`C2` …）。前方一致なので既定のままで送れる。
-  Pleasanter の cookie 名を変えている場合だけ書き換える
-- **`users/get` で 403 が返ったときは、本アプリの Pleasanter 接続設定（`QUESTIONNAIRE_PLEASANTER_BASEURL`・
-  `QUESTIONNAIRE_PLEASANTER_APIKEY`）を使う**（2.3）。新しい鍵は無い
+- **認証 cookie は分割されることがある**（`.AspNetCore.CookiesC1`、`C2` …）。名前は完全一致で、分割した分も既定のままで送れる。
+  旧版の既定にあった `Pleasanter_SessionGuid` は送らない。Pleasanter の cookie 名を変えている場合だけ書き換える
+- **`users/get` で 403 が返ったときは入れない**（2.3）。本アプリの Pleasanter 接続設定は使わない
 - **`REGISTERROLE` は通常の 4 役割だけ。** `Administrator` は起動時・設定の保存・実行時で拒否し、
   画面の選択肢にも出さない。既存設定にある場合は更新前に通常の役割へ変更する。
   設定名・既定値・既存の管理者の役割は変更しない。
@@ -390,10 +364,9 @@ DB の `PleasanterSsoSettings.ButtonLabel` 列は残してあるが、読み書�
 登録済み利用者にも指定した制限が適用されるため、設定前に管理者自身の所属を確認する。
 ローカルのパスワード認証・救済ログイン・SAML はこの制限の対象外。
 
-グループの確認には、本アプリの Pleasanter 接続設定の API キーを使う。
-キーには対象ユーザーとグループを取得できる権限が必要で、同じ Pleasanter・テナントの接続を設定する。
-ブラウザの cookie で取得した本人と、API キーで取得した `TenantId`・`UserId`・`LoginId`・`DeptId` を照合する。
-API キーは接続設定の URL へだけ送り、cookie と同じリクエストには載せない。
+組織・グループの確認は、利用者本人の cookie だけで行う（SessionLink。API キーは使わない。Issue #1171）。
+グループは、直接のメンバー・組織経由・入れ子（子グループのメンバーは親グループにも所属）を Pleasanter が展開した結果で判定する。
+利用者の API 利用が禁止されている（403）と、所属を取れないので入れない（2.3）。
 組織が一致した場合は OR 条件を満たすので、グループを取得する必要はない。
 
 所属はログイン時と既存セッションの再確認時に調べる。所属を外れた人のセッションは、
@@ -414,9 +387,9 @@ DB 設定は各インスタンスで最大 30 秒保持するため、設定変�
 - 専用 SQL Server 検証環境の標準 API で組織・グループを作成し、`POST /api/users/1/get` の `DeptId`、
   `POST /api/groups/{id}/get` の `GroupMembers: ["User,1,False", "Dept,1,False"]` と
   `GroupChildren: ["Group,1,"]` の形式を確認した（メンバーごとに作成・取得して確認）。
-- 実装: Core.Web の [`PleasanterSessionVerifier.Membership.cs`][core-web-membership]（Issue #706）、
-  本アプリの `Services/PleasanterSsoAuthenticator.cs`、`Migrations/M0033_PleasanterSsoMembership.cs`。
-- 試験: Core.Web の `PleasanterSsoMembershipTests`、本アプリの `PleasanterSsoSessionRevalidatorTests`、
+- 実装: SessionLink の `PleasanterSsoClient.EvaluateLoginAccessAsync`（Issue #1171。利用者本人の cookie で所属を取る）、
+  本アプリの `Services/PleasanterSsoVerifier.cs`・`Services/PleasanterSsoAuthenticator.cs`、`Migrations/M0033_PleasanterSsoMembership.cs`。
+- 試験: SessionLink の試験、本アプリの `PleasanterSsoVerifierTests`・ `PleasanterSsoSessionRevalidatorTests`、
   `tools/screenshots/specs/pleasanter-sso-membership.spec.ts`。後者は専用の空 DB を使い、
   `SSO_MEMBERSHIP_E2E=1`、`QUESTIONNAIRE_BASE_URL`、`SSO_MEMBERSHIP_PLEASANTER_URL`、
   `SSO_MEMBERSHIP_API_KEY` を指定して `npx playwright test specs/pleasanter-sso-membership.spec.ts --project=desktop` で実行する。
@@ -485,7 +458,7 @@ App Service 2 つを別のホスト名（`*.azurewebsites.net`）で並べる現
 ## 9. トラブルシューティング
 
 サーバのログ（カテゴリ `VehicleVision.PleasanterTools.Questionnaire.Web.Services.PleasanterSessionVerifier`。
-Core.Web へ移した後も同じ名前で出す）と操作の記録（`POST /api/admin/pleasanter-sso/check` の `reason`）を見る。
+SessionLink へ置き換えた後も同じ名前で出す）と操作の記録（`POST /api/admin/pleasanter-sso/check` の `reason`）を見る。
 **cookie の値はどちらにも出ない。**
 
 | 症状 | 記録・ログの理由 | 原因と対処 |
@@ -496,14 +469,11 @@ Core.Web へ移した後も同じ名前で出す）と操作の記録（`POST /a
 | 同上 | `result=disabled` | 本アプリ側で止められている |
 | 一時的な締め出し（423） | `result=locked-out` | 本アプリの締め出し期限まで待つ。外部ログインでも解除されない |
 | 「Pleasanter に問い合わせできませんでした」 | `redirect` | 内部 URL が Pleasanter 以外（ログイン画面など）を指している |
-| 同上 | `http-403` | 利用者の API 利用が禁止されていて、本アプリに API キーが無い（2.3）。API キーを設定する。IP 制限（4.3）・`TokenCheck: true`（4.2）でも起きる |
-| 同上 | `http-400` / `http-404` | IP 制限で拒否（4.3）、`TokenCheck: true`（4.2）、内部 URL のパス違い |
+| 「Pleasanter の API の利用が許可されていない」（403） | `api-unavailable` | 利用者の API 利用が禁止されている（2.3）。Pleasanter の管理者へ API 利用の許可を依頼する。IP 制限（4.3）・`TokenCheck: true`（4.2）でも起きる |
+| 同上 | `unexpected-status` | IP 制限で拒否（4.3）、`TokenCheck: true`（4.2）、内部 URL のパス違い |
 | 同上 | `timeout` / `unreachable` | 本アプリのサーバから内部 URL へ届かない。名前解決・ファイアウォール・`TIMEOUTSECONDS` を確認 |
-| 同上 | `not-json` | 内部 URL がリバースプロキシのエラーページなどを返している |
-| 同上 | `no-row` / `multiple-rows` / `no-total-count` / `invalid-row` / `no-data` | 応答が本人 1 行として読めない。内部 URL が Pleasanter の API を指しているかを確認する |
-| 同上（代わりの経路） | `session-*` | 2.3 の 1 回目（`sessions/set`）が失敗した。`session-no-user-id` は応答に利用者 ID が無い |
-| 同上（代わりの経路） | `user-http-401` / `user-http-403` | 本アプリの接続設定の API キーが違う、またはキーの持ち主の API 利用が禁止されている |
-| 同上（代わりの経路） | `user-no-row` / `user-mismatch` | 利用者が API キーの持ち主と別テナント、または接続設定の URL と内部 URL が別の Pleasanter を指している |
+| 同上 | `not-json` / `too-large` | 内部 URL がリバースプロキシのエラーページなどを返している |
+| 同上 | `not-single` / `unexpected-shape` / `invalid-row` | 応答が本人 1 行として読めない。内部 URL が Pleasanter の API を指しているかを確認する |
 | 使っている途中で急にログアウトされる | ログ「Pleasanter からログアウトされていたため…」 | Pleasanter でログアウトした、または Pleasanter のセッションが切れた（`Session.json` の `RetentionPeriod`） |
 | 同上（管理 API が 503） | ログ「Pleasanter に確かめ直せなかったため…」 | 再検証で Pleasanter に届かなかった。**延ばさずに落とす仕様。** Pleasanter の稼働を確認する |
 | Pleasanter でログアウトしたら本アプリも即座に落ちた | — | 仕様（4.4）。Pleasanter が本アプリの cookie も消している |
@@ -514,17 +484,17 @@ Core.Web へ移した後も同じ名前で出す）と操作の記録（`POST /a
 
 | 項目 | 状況 |
 | --- | --- |
-| 検証サービスの判定（本文の `Own`・401・業務ステータス 401・転送・HTML・4xx/5xx・時間切れ・接続不可・壊れた JSON・1 行ちょうどと `TotalCount`・UserId 0 / 文字列 / 小数・大きすぎる応答・cookie の選別・403 で API キーの有無による分岐・代わりの経路の 401 と利用者 ID 違い・API キーをログにも cookie 付きの要求にも出さないこと・時間切れが全体に掛かること） | Core.Web の単体テスト（`PleasanterSessionVerifierTests`）。本アプリが渡す値（鍵・設定名・ログのカテゴリ）と接続設定の渡し方は本アプリの単体テスト（`PleasanterSessionVerificationTests`） |
-| 設定の読み取り・優先順位・保存 | 単体テスト（`PleasanterSsoOptionsTests`） |
+| 本人確認の判定（応答の読み方・時間切れ・cookie の選別・所属の取得） | SessionLink の単体テスト。本アプリのつなぎ（理由の印・403 で代わりの経路へ回らない・許可した所属の判定）は `PleasanterSsoVerifierTests` |
+| 設定の読み取り（SessionLink）・優先順位・保存 | 単体テスト（`PleasanterSsoOptionsTests`） |
 | 未登録の扱い・本アプリの 2 要素 | 単体テスト（`PleasanterSsoAuthenticatorTests`） |
 | 再検証（間隔・別人・ログアウト・接続不可・機能の無効化）と `AdminSessionGuard` への組み込み | 単体テスト（`PleasanterSsoSessionRevalidatorTests`、`AdminSessionGuardTests`） |
 | SQL Server の Pleasanter 実機との往復・再検証・本アプリの 2 要素 | 2026-09-24 に手元で確認（2.2。当時の本人確認は拡張 SQL）。`users/get` での往復は下の自動試験で確かめている |
-| `users/get` と代わりの経路（一般利用者・管理者・未ログイン・`DisableApi` で API キーあり／なし／違うキー） | 2026-09-25 に実機で確認（2.2） |
+| `users/get`（一般利用者・管理者・未ログイン・`DisableApi`） | 2026-09-25 に実機で確認（2.2）。**代わりの経路は Issue #1171 で廃止**（`DisableApi` は 403 で入れない） |
 | `users/get` での往復: 一般の利用者で入れる・本アプリに居ない人は 401・外部設定の項目は画面から変えられない | **自動試験**（`PleasanterSsoEndToEndTests`。`e2e.yml` の SQL Server の job で毎回。検証環境の Pleasanter 1.5.9.1、本アプリは `compose.pleasanter-sso.yaml` で外部設定から有効） |
 | Pleasanter でログアウトした後、再検証で締め出される | **自動試験**（同上。間隔は最短の 1 分。本アプリの cookie を持ったままでも入れず、管理 API は 401） |
 | Pleasanter の TOTP・メールのワンタイムパスワード | TOTP は 2026-09-25 に `users/get` で実機確認（2.2）。**メールのワンタイムパスワードは自動試験**（同上。パスワードだけ・違うコードでは入れず、正しいコードの後に入れる。コードは Pleasanter の DB から読み、メールの配送そのものは見ていない） |
 | 利用者ごとの API 禁止（`DisableApi` 以外の禁止） | **未検証**（`UserSettings.AllowApi` の同じ判定に入る） |
-| 複数テナント | **対象外**（テナントと本アプリは 1 対 1 で置く前提。API キーの持ち主と利用者のテナントは一致する） |
+| 複数テナント | **対象外**（テナントと本アプリは 1 対 1 で置く前提。本人の行の `TenantId` をそのまま使う） |
 | PostgreSQL・MySQL の Pleasanter | DBMS に依らない（SQL を書かない）が実機では**未検証** |
 | ブラウザでの往復（「Pleasanter でログイン」→ 別窓で Pleasanter にログイン → 別窓が閉じて本アプリの 2 要素の登録 → 管理画面） | **自動試験**（スクリーンショットの一式 `tools/screenshots/specs/pleasanter-sso.spec.ts`。未登録の利用者はその場で登録する設定） |
 | 設定画面（画面から有効にして保存・固定項目のロック表示） | **自動試験**（同上。ロック表示は応答の `fixedFields` を書き換えて確かめる。サーバ側の固定は `PleasanterSsoEndToEndTests`） |
@@ -544,4 +514,3 @@ Core.Web へ移した後も同じ名前で出す）と操作の記録（`POST /a
 
 [user-api-model]: https://github.com/Implem/Implem.Pleasanter/blob/Pleasanter_1.5.8.1/Implem.Pleasanter/Models/Users/UserApiModel.cs
 [group-utilities]: https://github.com/Implem/Implem.Pleasanter/blob/Pleasanter_1.5.8.1/Implem.Pleasanter/Models/Groups/GroupUtilities.cs
-[core-web-membership]: https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core/blob/v0.1.0-preview.11/src/VehicleVision.PleasanterTools.Core.Web/PleasanterSessionVerifier.Membership.cs

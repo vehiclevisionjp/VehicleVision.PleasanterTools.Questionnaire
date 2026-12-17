@@ -17,6 +17,8 @@ services:
       QUESTIONNAIRE_PLEASANTERSSO_ENABLED: "true"
       # **サーバ間の URL。** 本アプリの容器から Pleasanter の容器へ、compose の網の中で届く名前
       QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL: ${DEV_PLEASANTERSSO_INTERNALBASEURL:-http://pleasanter:8080}
+      # 検証環境の内部 URL は http。SessionLink は、許可しないと http の内部 URL を拒否する（本番は https にする）
+      QUESTIONNAIRE_PLEASANTERSSO_ALLOWINTERNALHTTP: "true"
       # **ブラウザで開く URL。** 本アプリ（localhost:8081）と同じホスト名にしないと cookie が届かない。
       # cookie はポートを区別しないので、localhost の 8080 と 8081 は同じホストとして扱われる
       QUESTIONNAIRE_PLEASANTERSSO_LOGINURL: ${DEV_PLEASANTERSSO_LOGINURL:-http://localhost:8080/users/login}
