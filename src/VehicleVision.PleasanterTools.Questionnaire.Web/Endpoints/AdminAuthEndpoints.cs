@@ -56,7 +56,7 @@ public static class AdminAuthEndpoints
             var setupRequired = await store.CountAsync(cancellationToken).ConfigureAwait(false) == 0;
             var saml = (await samlProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
             var pleasanterSso = (await pleasanterSsoProvider.GetAsync(cancellationToken).ConfigureAwait(false))
-                .Options;
+                .Settings;
             var mailReady = await MailReadiness.IsReadyAsync(
                 mailSettings,
                 loggerFactory.CreateLogger("VehicleVision.PleasanterTools.Questionnaire.Web.AdminSession"),
@@ -70,7 +70,7 @@ public static class AdminAuthEndpoints
             // **Pleasanter のログインも同じ扱い**（Issue #464）。
             // 返すのはブラウザで開くログイン画面の URL だけ。**内部 URL は返さない**
             var pleasanterSsoEnabled = pleasanterSso.Enabled;
-            var pleasanterSsoLoginUrl = pleasanterSsoEnabled ? pleasanterSso.LoginUrl : null;
+            var pleasanterSsoLoginUrl = pleasanterSsoEnabled ? pleasanterSso.Admin.LoginUrl : null;
 
             // **合言葉を塞げるのは、ほかの入口（SAML か Pleasanter）が有効な間だけ**
             var passwordSignInEnabled =
@@ -111,8 +111,8 @@ public static class AdminAuthEndpoints
                 var viaPleasanterSso = session.Principal?.FindFirst(PleasanterSsoClaims.UserId) is not null;
                 var pleasanterSsoLogoutUrl = pleasanterSsoEnabled
                     && viaPleasanterSso
-                    && pleasanterSso.LogoutUrl.Length > 0
-                        ? pleasanterSso.LogoutUrl
+                    && pleasanterSso.Admin.LogoutUrl.Length > 0
+                        ? pleasanterSso.Admin.LogoutUrl
                         : null;
 
                 return Results.Ok(new

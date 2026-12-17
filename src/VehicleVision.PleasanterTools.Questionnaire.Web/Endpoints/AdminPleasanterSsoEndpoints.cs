@@ -2,6 +2,7 @@ using VehicleVision.PleasanterTools.Questionnaire.Core.Localization;
 using VehicleVision.PleasanterTools.Questionnaire.Data;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Localization;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Endpoints;
 
@@ -56,13 +57,13 @@ public static class AdminPleasanterSsoEndpoints
             HttpContext context,
             IAdminUserStore store,
             IPleasanterSsoOptionsProvider optionsProvider,
-            IPleasanterSessionVerifier verifier,
+            IPleasanterSsoVerifier verifier,
             PleasanterSsoAuthenticator authenticator,
             TimeProvider timeProvider,
             CancellationToken cancellationToken) =>
         {
-            var options = (await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
-            if (!options.Enabled)
+            var settings = (await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Settings;
+            if (!settings.Enabled)
             {
                 AuditNotes.Skip(context);
                 return Results.NotFound();
@@ -77,22 +78,32 @@ public static class AdminPleasanterSsoEndpoints
             }
 
             var verification = await verifier
-                .VerifyAsync(context.Request.Headers.Cookie, options, cancellationToken)
+                .VerifyAsync(context.Request.Headers.Cookie, settings, cancellationToken)
                 .ConfigureAwait(false);
 
             switch (verification.Status)
             {
-                case PleasanterSessionStatus.Unauthenticated:
+                case PleasanterSsoStatus.Unauthenticated:
                     // **まだログインしていないだけ。** 画面は待つ間これを繰り返すので記録しない
                     AuditNotes.Skip(context);
                     return Results.Ok(new { status = "unauthenticated" });
 
-                case PleasanterSessionStatus.NotAllowed:
+                case PleasanterSsoStatus.NotAllowed:
                     AuditNotes.Add(context, "result", "not-allowed");
                     AuditNotes.Add(context, "reason", verification.Reason);
                     return Results.Json(new { code = "not-allowed" }, statusCode: StatusCodes.Status403Forbidden);
 
-                case PleasanterSessionStatus.UpstreamError:
+                case PleasanterSsoStatus.UpstreamError
+                    when verification.Reason == PleasanterSsoResult.ApiUnavailableReason:
+                    // **利用者の API 利用が禁止されている。** API キーでの代行はしない（Issue #1171）。
+                    // 画面は「API 利用の許可を管理者へ依頼」を案内する
+                    AuditNotes.Add(context, "result", "api-unavailable");
+                    AuditNotes.Add(context, "reason", verification.Reason);
+                    return Results.Json(
+                        new { code = "api-unavailable" },
+                        statusCode: StatusCodes.Status403Forbidden);
+
+                case PleasanterSsoStatus.UpstreamError:
                     AuditNotes.Add(context, "result", "upstream-error");
                     AuditNotes.Add(context, "reason", verification.Reason);
                     return Results.Json(
@@ -107,7 +118,7 @@ public static class AdminPleasanterSsoEndpoints
             AuditNotes.Add(context, "pleasanterTenantId", identity.TenantId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             AuditNotes.Add(context, "pleasanterUserId", identity.UserId.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            var result = await authenticator.SignInAsync(identity.LoginId, options, cancellationToken)
+            var result = await authenticator.SignInAsync(identity.LoginId, settings, cancellationToken)
                 .ConfigureAwait(false);
 
             if (result.Registered)
@@ -141,7 +152,7 @@ public static class AdminPleasanterSsoEndpoints
                 case PleasanterSsoSignInOutcome.NotAllowed:
                     AuditNotes.Add(context, "result", "not-allowed");
                     AuditNotes.Add(context, "reason",
-                        AuthenticationOptionsAdapter.IsRegisterRoleAllowed(options.RegisterRole)
+                        AuthenticationOptionsAdapter.IsRegisterRoleAllowed(settings.RegisterRole)
                             ? "membership-not-configured" : "register-role-not-allowed");
                     return Results.Json(new { code = "not-allowed" }, statusCode: StatusCodes.Status403Forbidden);
 
@@ -212,23 +223,23 @@ public static class AdminPleasanterSsoEndpoints
         // ---- 接続の試験 ------------------------------------------------------
         // **保存前の値で、いまのブラウザの Pleasanter の cookie を使って問い合わせる。**
         // 同じブラウザで Pleasanter にログインしていれば、その人が返る。
-        // 有効にする前に「内部 URL・cookie の転送・API 禁止時の API キー」が揃っているかを確かめられる
+        // 有効にする前に「内部 URL・cookie の転送・利用者の API 利用の許可」が揃っているかを確かめられる
         group.MapPost("/settings/test", async (
             PleasanterSsoSettingsRequest request,
             HttpContext context,
             IPleasanterSsoOptionsProvider provider,
-            IPleasanterSessionVerifier verifier,
+            IPleasanterSsoVerifier verifier,
             IAdminUserStore store,
             CancellationToken cancellationToken) =>
         {
-            PleasanterSsoOptions options;
+            PleasanterSsoSettings settings;
             try
             {
                 // **有効かどうかに関わらず試せるようにする。** 有効にする前に確かめたい
-                options = (await provider
+                settings = (await provider
                         .PreviewAsync(request.ToValues(), forceEnabled: true, cancellationToken)
                         .ConfigureAwait(false))
-                    .Options;
+                    .Settings;
             }
             catch (InvalidOperationException exception)
             {
@@ -236,7 +247,7 @@ public static class AdminPleasanterSsoEndpoints
             }
 
             var verification = await verifier
-                .VerifyAsync(context.Request.Headers.Cookie, options, cancellationToken)
+                .VerifyAsync(context.Request.Headers.Cookie, settings, cancellationToken)
                 .ConfigureAwait(false);
             AuditNotes.Add(context, "result", verification.Status.ToString());
 
@@ -260,8 +271,8 @@ public static class AdminPleasanterSsoEndpoints
                 loginId = identity.LoginId,
                 name = identity.Name,
                 registered = matched is not null,
-                registrationAllowed = options.UnknownUser == PleasanterSsoUnknownUserPolicy.Register
-                    && options.HasMembershipRestriction,
+                registrationAllowed = settings.Admin.UnknownUser == SessionLink.PleasanterSsoUnknownUserPolicy.Register
+                    && settings.Admin.HasMembershipRestriction,
             });
         }).RequireAuthorization(policy).RequireRateLimiting(CheckRateLimitPolicy);
     }
@@ -283,21 +294,21 @@ public static class AdminPleasanterSsoEndpoints
             }
         }
 
-        Add("allowedDeptIds", PleasanterSsoOptions.AllowedDeptIdsKey, old.AllowedDeptIds, next.AllowedDeptIds);
-        Add("allowedGroupIds", PleasanterSsoOptions.AllowedGroupIdsKey, old.AllowedGroupIds, next.AllowedGroupIds);
-        Add("enabled", PleasanterSsoOptions.EnabledKey, old.Enabled, next.Enabled);
-        Add("internalBaseUrl", PleasanterSsoOptions.InternalBaseUrlKey, old.InternalBaseUrl, next.InternalBaseUrl);
-        Add("loginUrl", PleasanterSsoOptions.LoginUrlKey, old.LoginUrl, next.LoginUrl);
-        Add("logoutUrl", PleasanterSsoOptions.LogoutUrlKey, old.LogoutUrl, next.LogoutUrl);
-        Add("cookieNames", PleasanterSsoOptions.CookieNamesKey, old.CookieNames, next.CookieNames);
-        Add("unknownUser", PleasanterSsoOptions.UnknownUserKey, old.UnknownUser, next.UnknownUser);
-        Add("registerRole", PleasanterSsoOptions.RegisterRoleKey, old.RegisterRole, next.RegisterRole);
+        Add("allowedDeptIds", PleasanterSsoDefaults.Keys.AllowedDeptIdsKey, old.AllowedDeptIds, next.AllowedDeptIds);
+        Add("allowedGroupIds", PleasanterSsoDefaults.Keys.AllowedGroupIdsKey, old.AllowedGroupIds, next.AllowedGroupIds);
+        Add("enabled", PleasanterSsoDefaults.Keys.EnabledKey, old.Enabled, next.Enabled);
+        Add("internalBaseUrl", PleasanterSsoDefaults.Keys.InternalBaseUrlKey, old.InternalBaseUrl, next.InternalBaseUrl);
+        Add("loginUrl", PleasanterSsoDefaults.Keys.LoginUrlKey, old.LoginUrl, next.LoginUrl);
+        Add("logoutUrl", PleasanterSsoDefaults.Keys.LogoutUrlKey, old.LogoutUrl, next.LogoutUrl);
+        Add("cookieNames", PleasanterSsoDefaults.Keys.CookieNamesKey, old.CookieNames, next.CookieNames);
+        Add("unknownUser", PleasanterSsoDefaults.Keys.UnknownUserKey, old.UnknownUser, next.UnknownUser);
+        Add("registerRole", PleasanterSsoDefaults.Keys.RegisterRoleKey, old.RegisterRole, next.RegisterRole);
         Add(
             "revalidateMinutes",
-            PleasanterSsoOptions.RevalidateMinutesKey,
+            PleasanterSsoDefaults.Keys.RevalidateMinutesKey,
             old.RevalidateMinutes,
             next.RevalidateMinutes);
-        Add("timeoutSeconds", PleasanterSsoOptions.TimeoutSecondsKey, old.TimeoutSeconds, next.TimeoutSeconds);
+        Add("timeoutSeconds", PleasanterSsoDefaults.Keys.TimeoutSecondsKey, old.TimeoutSeconds, next.TimeoutSeconds);
 
         return changed;
     }
@@ -322,17 +333,17 @@ public static class AdminPleasanterSsoEndpoints
             timeoutSeconds = values.TimeoutSeconds,
             fixedFields = new
             {
-                enabled = Fixed(PleasanterSsoOptions.EnabledKey),
-                internalBaseUrl = Fixed(PleasanterSsoOptions.InternalBaseUrlKey),
-                loginUrl = Fixed(PleasanterSsoOptions.LoginUrlKey),
-                logoutUrl = Fixed(PleasanterSsoOptions.LogoutUrlKey),
-                allowedDeptIds = Fixed(PleasanterSsoOptions.AllowedDeptIdsKey),
-                allowedGroupIds = Fixed(PleasanterSsoOptions.AllowedGroupIdsKey),
-                cookieNames = Fixed(PleasanterSsoOptions.CookieNamesKey),
-                unknownUser = Fixed(PleasanterSsoOptions.UnknownUserKey),
-                registerRole = Fixed(PleasanterSsoOptions.RegisterRoleKey),
-                revalidateMinutes = Fixed(PleasanterSsoOptions.RevalidateMinutesKey),
-                timeoutSeconds = Fixed(PleasanterSsoOptions.TimeoutSecondsKey),
+                enabled = Fixed(PleasanterSsoDefaults.Keys.EnabledKey),
+                internalBaseUrl = Fixed(PleasanterSsoDefaults.Keys.InternalBaseUrlKey),
+                loginUrl = Fixed(PleasanterSsoDefaults.Keys.LoginUrlKey),
+                logoutUrl = Fixed(PleasanterSsoDefaults.Keys.LogoutUrlKey),
+                allowedDeptIds = Fixed(PleasanterSsoDefaults.Keys.AllowedDeptIdsKey),
+                allowedGroupIds = Fixed(PleasanterSsoDefaults.Keys.AllowedGroupIdsKey),
+                cookieNames = Fixed(PleasanterSsoDefaults.Keys.CookieNamesKey),
+                unknownUser = Fixed(PleasanterSsoDefaults.Keys.UnknownUserKey),
+                registerRole = Fixed(PleasanterSsoDefaults.Keys.RegisterRoleKey),
+                revalidateMinutes = Fixed(PleasanterSsoDefaults.Keys.RevalidateMinutesKey),
+                timeoutSeconds = Fixed(PleasanterSsoDefaults.Keys.TimeoutSecondsKey),
             },
         };
     }

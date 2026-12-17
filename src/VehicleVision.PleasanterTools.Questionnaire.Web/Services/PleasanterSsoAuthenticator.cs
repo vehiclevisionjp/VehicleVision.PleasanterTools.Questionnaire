@@ -1,4 +1,5 @@
 using VehicleVision.PleasanterTools.Questionnaire.Data;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
@@ -15,7 +16,7 @@ public enum PleasanterSsoSignInOutcome
     /// <summary>2 要素が未登録で、かつ設定が <see cref="TwoFactorPolicy.Required"/>。**登録させてから通す。**</summary>
     NeedsTotpEnrollment,
 
-    /// <summary>本アプリに居ないので通さない（<see cref="PleasanterSsoUnknownUserPolicy.Reject"/>）。</summary>
+    /// <summary>本アプリに居ないので通さない（<see cref="SessionLink.PleasanterSsoUnknownUserPolicy.Reject"/>）。</summary>
     Unknown,
 
     /// <summary>止められている利用者。</summary>
@@ -59,11 +60,13 @@ public sealed class PleasanterSsoAuthenticator(
     /// <summary>ログイン ID から管理者を決める。居なければ設定に従って作るか断る。</summary>
     public async Task<PleasanterSsoSignInResult> SignInAsync(
         string loginId,
-        PleasanterSsoOptions options,
+        PleasanterSsoSettings settings,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(loginId);
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(settings);
+        var options = settings.Admin;
+        var registerRole = settings.RegisterRole;
 
         var trimmed = loginId.Trim();
         var user = (await store.FindForLoginAsync(trimmed, cancellationToken).ConfigureAwait(false))?.User;
@@ -71,7 +74,7 @@ public sealed class PleasanterSsoAuthenticator(
 
         if (user is null)
         {
-            if (options.UnknownUser != PleasanterSsoUnknownUserPolicy.Register)
+            if (options.UnknownUser != SessionLink.PleasanterSsoUnknownUserPolicy.Register)
             {
                 logger.LogInformation(
                     "Pleasanter から来た利用者 {LoginId} は本アプリに居ないため通しませんでした。",
@@ -79,7 +82,7 @@ public sealed class PleasanterSsoAuthenticator(
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.Unknown);
             }
 
-            if (!AuthenticationOptionsAdapter.IsRegisterRoleAllowed(options.RegisterRole))
+            if (!AuthenticationOptionsAdapter.IsRegisterRoleAllowed(registerRole))
             {
                 logger.LogWarning("Pleasanter SSO の自動登録に許可されない役割のため登録を拒否しました。");
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.NotAllowed);
@@ -91,14 +94,14 @@ public sealed class PleasanterSsoAuthenticator(
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.NotAllowed);
             }
 
-            user = await RegisterAsync(trimmed, options.RegisterRole, cancellationToken)
+            user = await RegisterAsync(trimmed, registerRole, cancellationToken)
                 .ConfigureAwait(false);
             registered = true;
 
             logger.LogInformation(
                 "Pleasanter から来た利用者 {LoginId} を {Role} として作りました。",
                 LogSafe.Text(trimmed),
-                options.RegisterRole);
+                registerRole);
         }
 
         if (user.IsDisabled)

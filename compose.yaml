@@ -33,6 +33,9 @@ x-app-environment: &app-environment
     # **Azure の実行環境は既定 UTC。** 明示しないと回答日時が 9 時間ずれる
     # （_documents/実機検証結果.md 4 章）
     TZ: Asia/Tokyo
+    # 検証環境の Pleasanter の内部 URL は http。SessionLink は、許可しないと http の内部 URL を拒否する（本番は https にする）
+    # スクリーンショットの一式が、設定画面から Pleasanter のログインを有効にするときにも要る
+    QUESTIONNAIRE_PLEASANTERSSO_ALLOWINTERNALHTTP: "true"
     # 接続先はプロファイルに応じて .env か環境変数で差し替える
     QUESTIONNAIRE_DB_PROVIDER: ${DEV_DB_PROVIDER:-SqlServer}
     QUESTIONNAIRE_DB_CONNECTIONSTRING: ${DEV_DB_CONNECTIONSTRING:-Server=db;Database=Questionnaire;UID=sa;PWD=Questionnaire#Test1;TrustServerCertificate=True}

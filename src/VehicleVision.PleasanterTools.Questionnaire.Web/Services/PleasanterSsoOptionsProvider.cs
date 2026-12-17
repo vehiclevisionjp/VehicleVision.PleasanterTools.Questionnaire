@@ -1,10 +1,11 @@
 using VehicleVision.PleasanterTools.Questionnaire.Data;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
 /// <summary>外部設定を優先し、残りを DB と既定値から組み立てた Pleasanter シングルサインオン設定。</summary>
 public sealed record PleasanterSsoOptionsSnapshot(
-    PleasanterSsoOptions Options,
+    PleasanterSsoSettings Settings,
     PleasanterSsoSettingValues Values,
     IReadOnlySet<string> FixedKeys);
 
@@ -46,19 +47,21 @@ public sealed class PleasanterSsoOptionsProvider(
     /// <summary>覚えておく長さ。<see cref="AppSettingsProvider.CacheLifetime"/> とそろえる。</summary>
     public static readonly TimeSpan CacheLifetime = AppSettingsProvider.CacheLifetime;
 
+    private static readonly SessionLink.PleasanterSsoOptionKeys Keys = PleasanterSsoDefaults.Keys;
+
     private static readonly (string Key, Func<PleasanterSsoSettingValues, string?> Read)[] Fields =
     [
-        (PleasanterSsoOptions.AllowedDeptIdsKey, values => values.AllowedDeptIds),
-        (PleasanterSsoOptions.AllowedGroupIdsKey, values => values.AllowedGroupIds),
-        (PleasanterSsoOptions.EnabledKey, values => values.Enabled),
-        (PleasanterSsoOptions.InternalBaseUrlKey, values => values.InternalBaseUrl),
-        (PleasanterSsoOptions.LoginUrlKey, values => values.LoginUrl),
-        (PleasanterSsoOptions.LogoutUrlKey, values => values.LogoutUrl),
-        (PleasanterSsoOptions.CookieNamesKey, values => values.CookieNames),
-        (PleasanterSsoOptions.UnknownUserKey, values => values.UnknownUser),
-        (PleasanterSsoOptions.RegisterRoleKey, values => values.RegisterRole),
-        (PleasanterSsoOptions.RevalidateMinutesKey, values => values.RevalidateMinutes),
-        (PleasanterSsoOptions.TimeoutSecondsKey, values => values.TimeoutSeconds),
+        (Keys.AllowedDeptIdsKey, values => values.AllowedDeptIds),
+        (Keys.AllowedGroupIdsKey, values => values.AllowedGroupIds),
+        (Keys.EnabledKey, values => values.Enabled),
+        (Keys.InternalBaseUrlKey, values => values.InternalBaseUrl),
+        (Keys.LoginUrlKey, values => values.LoginUrl),
+        (Keys.LogoutUrlKey, values => values.LogoutUrl),
+        (Keys.CookieNamesKey, values => values.CookieNames),
+        (Keys.UnknownUserKey, values => values.UnknownUser),
+        (Keys.RegisterRoleKey, values => values.RegisterRole),
+        (Keys.RevalidateMinutesKey, values => values.RevalidateMinutes),
+        (Keys.TimeoutSecondsKey, values => values.TimeoutSeconds),
     ];
 
     private CacheEntry? cache;
@@ -86,7 +89,7 @@ public sealed class PleasanterSsoOptionsProvider(
                 exception,
                 "Pleasanter のシングルサインオン設定を読めないため、無効として扱います。");
             snapshot = new PleasanterSsoOptionsSnapshot(
-                new PleasanterSsoOptions(),
+                PleasanterSsoSettings.Disabled,
                 database,
                 Fields.Where(field => configuration[field.Key] is not null)
                     .Select(field => field.Key)
@@ -129,23 +132,23 @@ public sealed class PleasanterSsoOptionsProvider(
         PleasanterSsoSettingValues requested,
         PleasanterSsoSettingValues current) => new()
         {
-            AllowedDeptIds = Mutable(PleasanterSsoOptions.AllowedDeptIdsKey, requested.AllowedDeptIds, current.AllowedDeptIds),
-            AllowedGroupIds = Mutable(PleasanterSsoOptions.AllowedGroupIdsKey, requested.AllowedGroupIds, current.AllowedGroupIds),
-            Enabled = Mutable(PleasanterSsoOptions.EnabledKey, requested.Enabled, current.Enabled),
+            AllowedDeptIds = Mutable(Keys.AllowedDeptIdsKey, requested.AllowedDeptIds, current.AllowedDeptIds),
+            AllowedGroupIds = Mutable(Keys.AllowedGroupIdsKey, requested.AllowedGroupIds, current.AllowedGroupIds),
+            Enabled = Mutable(Keys.EnabledKey, requested.Enabled, current.Enabled),
             InternalBaseUrl = Mutable(
-                PleasanterSsoOptions.InternalBaseUrlKey, requested.InternalBaseUrl, current.InternalBaseUrl),
-            LoginUrl = Mutable(PleasanterSsoOptions.LoginUrlKey, requested.LoginUrl, current.LoginUrl),
-            LogoutUrl = Mutable(PleasanterSsoOptions.LogoutUrlKey, requested.LogoutUrl, current.LogoutUrl),
+                Keys.InternalBaseUrlKey, requested.InternalBaseUrl, current.InternalBaseUrl),
+            LoginUrl = Mutable(Keys.LoginUrlKey, requested.LoginUrl, current.LoginUrl),
+            LogoutUrl = Mutable(Keys.LogoutUrlKey, requested.LogoutUrl, current.LogoutUrl),
             CookieNames = Mutable(
-                PleasanterSsoOptions.CookieNamesKey, requested.CookieNames, current.CookieNames),
+                Keys.CookieNamesKey, requested.CookieNames, current.CookieNames),
             UnknownUser = Mutable(
-                PleasanterSsoOptions.UnknownUserKey, requested.UnknownUser, current.UnknownUser),
+                Keys.UnknownUserKey, requested.UnknownUser, current.UnknownUser),
             RegisterRole = Mutable(
-                PleasanterSsoOptions.RegisterRoleKey, requested.RegisterRole, current.RegisterRole),
+                Keys.RegisterRoleKey, requested.RegisterRole, current.RegisterRole),
             RevalidateMinutes = Mutable(
-                PleasanterSsoOptions.RevalidateMinutesKey, requested.RevalidateMinutes, current.RevalidateMinutes),
+                Keys.RevalidateMinutesKey, requested.RevalidateMinutes, current.RevalidateMinutes),
             TimeoutSeconds = Mutable(
-                PleasanterSsoOptions.TimeoutSecondsKey, requested.TimeoutSeconds, current.TimeoutSeconds),
+                Keys.TimeoutSecondsKey, requested.TimeoutSeconds, current.TimeoutSeconds),
         };
 
     private PleasanterSsoOptionsSnapshot Resolve(
@@ -165,33 +168,56 @@ public sealed class PleasanterSsoOptionsProvider(
 
         var effective = new PleasanterSsoSettingValues
         {
-            AllowedDeptIds = ValueOf(PleasanterSsoOptions.AllowedDeptIdsKey) ?? string.Empty,
-            AllowedGroupIds = ValueOf(PleasanterSsoOptions.AllowedGroupIdsKey) ?? string.Empty,
-            Enabled = forceEnabled ? "true" : OrDefault(ValueOf(PleasanterSsoOptions.EnabledKey), "false"),
-            InternalBaseUrl = ValueOf(PleasanterSsoOptions.InternalBaseUrlKey) ?? string.Empty,
-            LoginUrl = ValueOf(PleasanterSsoOptions.LoginUrlKey) ?? string.Empty,
-            LogoutUrl = ValueOf(PleasanterSsoOptions.LogoutUrlKey) ?? string.Empty,
+            AllowedDeptIds = ValueOf(Keys.AllowedDeptIdsKey) ?? string.Empty,
+            AllowedGroupIds = ValueOf(Keys.AllowedGroupIdsKey) ?? string.Empty,
+            Enabled = forceEnabled ? "true" : OrDefault(ValueOf(Keys.EnabledKey), "false"),
+            InternalBaseUrl = ValueOf(Keys.InternalBaseUrlKey) ?? string.Empty,
+            LoginUrl = ValueOf(Keys.LoginUrlKey) ?? string.Empty,
+            LogoutUrl = ValueOf(Keys.LogoutUrlKey) ?? string.Empty,
             CookieNames = OrDefault(
-                ValueOf(PleasanterSsoOptions.CookieNamesKey), PleasanterSsoOptions.DefaultCookieNames),
+                ValueOf(Keys.CookieNamesKey), SessionLink.PleasanterSsoOptions.DefaultCookieName),
             UnknownUser = OrDefault(
-                ValueOf(PleasanterSsoOptions.UnknownUserKey), nameof(PleasanterSsoUnknownUserPolicy.Reject)),
-            RegisterRole = OrDefault(ValueOf(PleasanterSsoOptions.RegisterRoleKey), nameof(AdminRole.Editor)),
+                ValueOf(Keys.UnknownUserKey), nameof(SessionLink.PleasanterSsoUnknownUserPolicy.Reject)),
+            RegisterRole = OrDefault(ValueOf(Keys.RegisterRoleKey), nameof(AdminRole.Editor)),
             RevalidateMinutes = OrDefault(
-                ValueOf(PleasanterSsoOptions.RevalidateMinutesKey),
-                PleasanterSsoOptions.DefaultRevalidateMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ValueOf(Keys.RevalidateMinutesKey),
+                SessionLink.PleasanterSsoAdminSettings.DefaultRevalidateMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             TimeoutSeconds = OrDefault(
-                ValueOf(PleasanterSsoOptions.TimeoutSecondsKey),
-                PleasanterSsoOptions.DefaultTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ValueOf(Keys.TimeoutSecondsKey),
+                PleasanterSsoDefaults.DefaultTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
 
-        return new PleasanterSsoOptionsSnapshot(
-            PleasanterSsoOptions.FromValues(ReadEffective(effective)),
-            effective,
-            fixedKeys);
+        return new PleasanterSsoOptionsSnapshot(Read(effective), effective, fixedKeys);
     }
 
-    /// <summary>Core.Web へ値を渡す。**Fields に無い名前（廃止した名前）は未指定として返す。**</summary>
-    /// <remarks>Core.Web はログインボタンの表示名も読みに来るが、固定の文言にしたため（Issue #1079）渡さない。</remarks>
+    /// <summary>
+    /// SessionLink が値を読んで検証する（読み取りは本アプリに持たない）。
+    /// **本人確認の項目は有効のときだけ読む**（内部 URL が常に必須のため）。
+    /// </summary>
+    /// <exception cref="InvalidOperationException">設定の誤り。</exception>
+    internal PleasanterSsoSettings Read(PleasanterSsoSettingValues effective) => ReadValues(
+        key => key == Keys.AllowInternalHttpKey ? configuration[key] : ReadEffective(effective)(key));
+
+    /// <summary>外部設定と値から、SessionLink で設定を読む。</summary>
+    internal static PleasanterSsoSettings ReadValues(Func<string, string?> valueOf) =>
+        AuthenticationOptionsAdapter.ReadSso(() =>
+        {
+            var admin = SessionLink.PleasanterSsoAdminSettings.FromValues(
+                valueOf,
+                PleasanterSsoDefaults.SettingPrefix,
+                PleasanterSsoDefaults.RegisterRoles,
+                AuthenticationOptionsAdapter.DefaultRegisterRole);
+            var verification = admin.Enabled
+                ? SessionLink.PleasanterSsoOptions.FromValues(
+                    valueOf, PleasanterSsoDefaults.SettingPrefix, PleasanterSsoDefaults.OwnCookiePrefix)
+                : null;
+            return new PleasanterSsoSettings(admin, verification);
+        });
+
+    /// <summary>SessionLink へ値を渡す。**Fields に無い名前は未指定として返す。**</summary>
+    /// <remarks>
+    /// ログインボタンの表示名（<c>BUTTONLABEL</c>）は、固定の文言にしたため（Issue #1079）渡さない。
+    /// </remarks>
     private static Func<string, string?> ReadEffective(PleasanterSsoSettingValues effective) =>
         key => Fields.FirstOrDefault(field => field.Key == key).Read?.Invoke(effective);
 

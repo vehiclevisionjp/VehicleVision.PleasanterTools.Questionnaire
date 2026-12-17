@@ -6,12 +6,7 @@ using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using VehicleVision.PleasanterTools.Questionnaire.Data;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
-using IPleasanterSessionVerifier = VehicleVision.PleasanterTools.Core.Web.IPleasanterSessionVerifier;
-using IPleasanterSsoVerificationOptions = VehicleVision.PleasanterTools.Core.Web.IPleasanterSsoVerificationOptions;
-using PleasanterSessionResult = VehicleVision.PleasanterTools.Core.Web.PleasanterSessionResult;
-using PleasanterSessionStatus = VehicleVision.PleasanterTools.Core.Web.PleasanterSessionStatus;
-using PleasanterIdentity = VehicleVision.PleasanterTools.Core.Web.PleasanterIdentity;
-using PleasanterSsoUnknownUserPolicy = VehicleVision.PleasanterTools.Core.Web.PleasanterSsoUnknownUserPolicy;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Integration.Tests;
 
@@ -168,7 +163,7 @@ public sealed class AdminExternalLoginSafetyTests
         AdminRole registerRole = AdminRole.Editor, bool register = false) =>
         AdminContractHost.StartAsync(services =>
         {
-            services.Replace(ServiceDescriptor.Singleton<IPleasanterSessionVerifier>(verifier));
+            services.Replace(ServiceDescriptor.Singleton<IPleasanterSsoVerifier>(verifier));
             services.Replace(ServiceDescriptor.Singleton<IPleasanterSsoOptionsProvider>(
                 new LocalSsoOptions(registerRole, register)));
             services.Replace(ServiceDescriptor.Singleton<ISamlOptionsProvider>(new LocalSamlOptions()));
@@ -188,32 +183,36 @@ public sealed class AdminExternalLoginSafetyTests
         }
     }
 
-    private sealed class LocalVerifier : IPleasanterSessionVerifier
+    private sealed class LocalVerifier : IPleasanterSsoVerifier
     {
         public string LoginId { get; set; } = "jit@example.test";
         public int Calls { get; private set; }
-        public Task<PleasanterSessionResult> VerifyAsync(
-            StringValues cookies, IPleasanterSsoVerificationOptions options,
+        public Task<PleasanterSsoResult> VerifyAsync(
+            StringValues cookies, PleasanterSsoSettings settings,
             CancellationToken cancellationToken = default)
         {
             Calls++;
-            return Task.FromResult(new PleasanterSessionResult(
-                PleasanterSessionStatus.Authenticated, new PleasanterIdentity(1, 7, LoginId, null)));
+            return Task.FromResult(new PleasanterSsoResult(
+                PleasanterSsoStatus.Authenticated, new PleasanterSsoIdentity(1, 7, LoginId, null)));
         }
     }
 
     private sealed class LocalSsoOptions(AdminRole role, bool register) : IPleasanterSsoOptionsProvider
     {
         public Task<PleasanterSsoOptionsSnapshot> GetAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new PleasanterSsoOptionsSnapshot(new PleasanterSsoOptions
-            {
-                Enabled = true,
-                InternalBaseUrl = new Uri("https://pleasanter.invalid"),
-                LoginUrl = "/users/login",
-                UnknownUser = register ? PleasanterSsoUnknownUserPolicy.Register : PleasanterSsoUnknownUserPolicy.Reject,
-                RegisterRole = role,
-                AllowedDeptIds = [10],
-            }, new PleasanterSsoSettingValues(), new HashSet<string>()));
+            Task.FromResult(new PleasanterSsoOptionsSnapshot(new PleasanterSsoSettings(
+                new SessionLink.PleasanterSsoAdminSettings
+                {
+                    Enabled = true,
+                    LoginUrl = "/users/login",
+                    UnknownUser = register
+                        ? SessionLink.PleasanterSsoUnknownUserPolicy.Register
+                        : SessionLink.PleasanterSsoUnknownUserPolicy.Reject,
+                    RegisterRole = role.ToString(),
+                    AllowedDeptIds = [10],
+                },
+                new SessionLink.PleasanterSsoOptions { BaseUrl = new Uri("https://pleasanter.invalid/") }),
+                new PleasanterSsoSettingValues(), new HashSet<string>()));
 
         public Task<PleasanterSsoOptionsSnapshot> PreviewAsync(PleasanterSsoSettingValues values,
             bool forceEnabled, CancellationToken cancellationToken = default) => throw new NotSupportedException();

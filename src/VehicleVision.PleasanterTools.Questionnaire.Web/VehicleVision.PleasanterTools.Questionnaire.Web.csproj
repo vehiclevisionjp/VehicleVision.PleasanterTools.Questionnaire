@@ -16,10 +16,10 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.3.0" />
-    <!-- Pleasanter のログインの本人確認（PleasanterSessionVerifier）は Core.Web（NuGet）へ集約した（Issue #706） -->
+    <!-- Pleasanter のログインの本人確認は SessionLink（NuGet）へ集約した（Issue #1171） -->
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.6.1" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Web" Version="0.6.1" />
-    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.6.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.7.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -53,9 +53,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Pleasanter のログインの本人確認は Core.Web（NuGet）へ集約した（Issue #706）。名前空間を暗黙に使えるようにする -->
+    <!-- Core.Web（NuGet）の名前空間を暗黙に使えるようにする -->
     <Using Include="VehicleVision.PleasanterTools.Core.Web" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.PleasanterSsoOptions" Alias="PleasanterSsoOptions" />
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.SamlOptions" Alias="SamlOptions" />
     <!-- Core.Web 0.1.0 が同名の型を持つため、本アプリの型を別名で明示する（暗黙の using との曖昧さを避ける） -->
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.PasswordHasher" Alias="PasswordHasher" />

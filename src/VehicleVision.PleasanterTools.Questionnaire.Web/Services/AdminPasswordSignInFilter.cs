@@ -20,7 +20,7 @@ public sealed class AdminPasswordSignInFilter(
         var pleasanterSso = (await pleasanterSsoProvider
                 .GetAsync(context.HttpContext.RequestAborted)
                 .ConfigureAwait(false))
-            .Options;
+            .Settings;
         if (!await passwordSignIn
                 .IsAllowedAsync(
                     context.HttpContext,

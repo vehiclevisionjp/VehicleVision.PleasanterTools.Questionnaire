@@ -21,7 +21,7 @@ public static class PleasanterSsoClaims
     public const string VerifiedAt = "q.pleasanter.verifiedat";
 
     /// <summary>確かめた本人から、セッションへ保管する値を作る。</summary>
-    public static PleasanterSsoKeys Keys(PleasanterIdentity identity, DateTimeOffset verifiedAt)
+    public static PleasanterSsoKeys Keys(PleasanterSsoIdentity identity, DateTimeOffset verifiedAt)
     {
         ArgumentNullException.ThrowIfNull(identity);
 
@@ -116,7 +116,7 @@ public enum PleasanterSsoRevalidation
 /// </remarks>
 public sealed class PleasanterSsoSessionRevalidator(
     IPleasanterSsoOptionsProvider optionsProvider,
-    IPleasanterSessionVerifier verifier,
+    IPleasanterSsoVerifier verifier,
     TimeProvider timeProvider,
     ILogger<PleasanterSsoSessionRevalidator> logger)
 {
@@ -143,8 +143,8 @@ public sealed class PleasanterSsoSessionRevalidator(
             return PleasanterSsoRevalidation.NotApplicable;
         }
 
-        var options = (await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
-        if (!options.Enabled)
+        var settings = (await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Settings;
+        if (!settings.Enabled)
         {
             // **確かめる手段が無いセッションは残さない。** 機能を止めたら、それで入った人も落とす
             logger.LogInformation(
@@ -160,24 +160,24 @@ public sealed class PleasanterSsoSessionRevalidator(
             verifiedAt = remembered;
         }
 
-        if (now - verifiedAt < options.RevalidateInterval)
+        if (now - verifiedAt < settings.Admin.RevalidateInterval)
         {
             return PleasanterSsoRevalidation.Valid;
         }
 
-        var result = await verifier.VerifyAsync(context.Request.Headers.Cookie, options, cancellationToken)
+        var result = await verifier.VerifyAsync(context.Request.Headers.Cookie, settings, cancellationToken)
             .ConfigureAwait(false);
 
         switch (result.Status)
         {
-            case PleasanterSessionStatus.Authenticated
+            case PleasanterSsoStatus.Authenticated
                 when result.Identity is { } identity
                     && identity.TenantId == tenantId
                     && identity.UserId == userId:
                 Remember(sessionHandle, now);
                 return PleasanterSsoRevalidation.Valid;
 
-            case PleasanterSessionStatus.Authenticated:
+            case PleasanterSsoStatus.Authenticated:
                 // **別人に入れ替わっている。** Pleasanter で別の人がログインし直した
                 logger.LogWarning(
                     "Pleasanter のログインが別の利用者に替わったため、セッション {Handle} を終了します。",
@@ -185,8 +185,8 @@ public sealed class PleasanterSsoSessionRevalidator(
                 Forget(sessionHandle);
                 return PleasanterSsoRevalidation.Rejected;
 
-            case PleasanterSessionStatus.NotAllowed:
-            case PleasanterSessionStatus.Unauthenticated:
+            case PleasanterSsoStatus.NotAllowed:
+            case PleasanterSsoStatus.Unauthenticated:
                 logger.LogInformation(
                     "Pleasanter でのログインまたは所属が許可されないため、セッション {Handle} を終了します（{Reason}）。",
                     sessionHandle,
