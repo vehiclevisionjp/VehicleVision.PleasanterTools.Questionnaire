@@ -123,6 +123,8 @@
         return t('signIn.pleasanterError.setupRequired');
       case 'upstream-error':
         return t('signIn.pleasanterError.upstream');
+      case 'api-unavailable':
+        return t('signIn.pleasanterError.apiUnavailable');
       case 'rate-limited':
         return t('signIn.pleasanterError.rateLimited');
       case 'unavailable':

@@ -35,9 +35,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Pleasanter のログインの本人確認は Core.Web（NuGet）へ集約した（Issue #706）。名前空間を暗黙に使えるようにする -->
+    <!-- Core.Web（NuGet）の名前空間を暗黙に使えるようにする -->
     <Using Include="VehicleVision.PleasanterTools.Core.Web" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.PleasanterSsoOptions" Alias="PleasanterSsoOptions" />
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.SamlOptions" Alias="SamlOptions" />
     <!-- Core.Web 0.1.0 が同名の型を持つため、本アプリの型を別名で明示する（暗黙の using との曖昧さを避ける） -->
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.PasswordHasher" Alias="PasswordHasher" />

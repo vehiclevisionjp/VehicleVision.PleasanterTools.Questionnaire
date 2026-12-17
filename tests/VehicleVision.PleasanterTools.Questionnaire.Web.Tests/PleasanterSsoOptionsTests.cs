@@ -3,178 +3,215 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using VehicleVision.PleasanterTools.Questionnaire.Data;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 
-/// <summary>Pleasanter のログインで入る設定の読み取り（Issue #464）。</summary>
+/// <summary>
+/// Pleasanter のログインで入る設定の読み取り（Issue #464・#1171）。
+/// **読み取りと検証そのものは SessionLink の試験が受け持つ。** ここでは、本アプリが渡す接頭辞・役割・既定値と、
+/// 誤りを <see cref="InvalidOperationException"/> で伝えることを確かめる。
+/// </summary>
 public class PleasanterSsoOptionsTests
 {
+    private static readonly SessionLink.PleasanterSsoOptionKeys Keys = PleasanterSsoDefaults.Keys;
+
+    private static PleasanterSsoSettings Read(Dictionary<string, string?> values) =>
+        PleasanterSsoOptionsProvider.ReadValues(key => values.GetValueOrDefault(key));
+
+    private static Dictionary<string, string?> Enabled() => new()
+    {
+        [Keys.EnabledKey] = "true",
+        [Keys.InternalBaseUrlKey] = "https://pleasanter:8080",
+        [Keys.LoginUrlKey] = "/users/login",
+    };
+
+    [Fact]
+    public void 鍵の名前は置き換える前と同じ()
+    {
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_ENABLED", Keys.EnabledKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL", Keys.InternalBaseUrlKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_LOGINURL", Keys.LoginUrlKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_LOGOUTURL", Keys.LogoutUrlKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES", Keys.CookieNamesKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_UNKNOWNUSER", Keys.UnknownUserKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_REGISTERROLE", Keys.RegisterRoleKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_REVALIDATEMINUTES", Keys.RevalidateMinutesKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_TIMEOUTSECONDS", Keys.TimeoutSecondsKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDDEPTIDS", Keys.AllowedDeptIdsKey);
+        Assert.Equal("QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDGROUPIDS", Keys.AllowedGroupIdsKey);
+    }
+
+    [Fact]
+    public void 何も書かなければ無効で本人確認の設定は読まない()
+    {
+        var settings = Read([]);
+
+        Assert.False(settings.Enabled);
+        Assert.Null(settings.Verification);
+        Assert.Equal(SessionLink.PleasanterSsoUnknownUserPolicy.Reject, settings.Admin.UnknownUser);
+        Assert.Equal(AdminRole.Editor, settings.RegisterRole);
+        Assert.Equal(TimeSpan.FromMinutes(5), settings.Admin.RevalidateInterval);
+    }
+
+    [Fact]
+    public void 有効にすると内部URLの末尾をそろえ既定のcookie名だけを転送する()
+    {
+        var settings = Read(Enabled());
+
+        Assert.True(settings.Enabled);
+        var verification = Assert.IsType<SessionLink.PleasanterSsoOptions>(settings.Verification);
+        Assert.Equal(new Uri("https://pleasanter:8080/"), verification.BaseUrl);
+        Assert.Equal(".AspNetCore.Cookies", verification.CookieName);
+        Assert.Empty(verification.AdditionalCookieNames);
+    }
+
+    [Fact]
+    public void 内部のhttpはALLOWINTERNALHTTPがあるときだけ受け付ける()
+    {
+        var values = Enabled();
+        values[Keys.InternalBaseUrlKey] = "http://pleasanter:8080/";
+
+        Assert.Throws<InvalidOperationException>(() => Read(values));
+
+        values[Keys.AllowInternalHttpKey] = "true";
+        Assert.Equal(new Uri("http://pleasanter:8080/"), Read(values).Verification!.BaseUrl);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(Keys_InternalBaseUrl)]
+    [InlineData(Keys_LoginUrl)]
+    public void 有効なのに必須の値が無ければ例外(string? missing)
+    {
+        var values = Enabled();
+        if (missing is not null)
+        {
+            values.Remove(missing);
+        }
+
+        if (missing is null)
+        {
+            Assert.NotNull(Read(values));
+            return;
+        }
+
+        Assert.Throws<InvalidOperationException>(() => Read(values));
+    }
+
+    private const string Keys_InternalBaseUrl = "QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL";
+    private const string Keys_LoginUrl = "QUESTIONNAIRE_PLEASANTERSSO_LOGINURL";
+
     [Theory]
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("abc")]
     [InlineData("1,a")]
-    [InlineData("1 2")]
     [InlineData(",,,")]
     [InlineData("2147483648")]
     public void 所属の不正なIDを黙って無制限にしない(string value)
     {
-        foreach (var key in new[] { PleasanterSsoOptions.AllowedDeptIdsKey, PleasanterSsoOptions.AllowedGroupIdsKey })
+        Assert.Throws<InvalidOperationException>(() => Read(new()
         {
-            Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(k => k == key ? value : null));
-        }
+            [Keys.AllowedDeptIdsKey] = value,
+        }));
+        Assert.Throws<InvalidOperationException>(() => Read(new()
+        {
+            [Keys.AllowedGroupIdsKey] = value,
+        }));
     }
 
     [Fact]
     public void 所属のIDはカンマか改行で読み重複は取り除く()
     {
-        var options = PleasanterSsoOptions.FromValues(k => k == PleasanterSsoOptions.AllowedDeptIdsKey ? " 10,20\n10 " : null);
-        Assert.Equal([10, 20], options.AllowedDeptIds.ToArray());
-        Assert.True(options.HasMembershipRestriction);
-        Assert.False(PleasanterSsoOptions.FromValues(_ => null).HasMembershipRestriction);
-        Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(k =>
-            k == PleasanterSsoOptions.AllowedGroupIdsKey ? string.Join(',', Enumerable.Range(1, 65)) : null));
-    }
+        var settings = Read(new()
+        {
+            [Keys.AllowedDeptIdsKey] = "1, 2\n2\r\n3",
+            [Keys.AllowedGroupIdsKey] = "10,10",
+        });
 
-    private static PleasanterSsoOptions Read(Dictionary<string, string?> values) =>
-        PleasanterSsoOptions.FromValues(key => values.GetValueOrDefault(key));
-
-    private static Dictionary<string, string?> Enabled() => new()
-    {
-        [PleasanterSsoOptions.EnabledKey] = "true",
-        [PleasanterSsoOptions.InternalBaseUrlKey] = "http://pleasanter:8080",
-        [PleasanterSsoOptions.LoginUrlKey] = "/users/login",
-    };
-
-    [Fact]
-    public void 何も書かなければ無効で既定値になる()
-    {
-        var options = Read([]);
-
-        Assert.False(options.Enabled);
-        Assert.Equal([".AspNetCore.Cookies", "Pleasanter_SessionGuid"], options.CookieNamePrefixes.ToArray());
-        Assert.Equal(PleasanterSsoUnknownUserPolicy.Reject, options.UnknownUser);
-        Assert.Equal(AdminRole.Editor, options.RegisterRole);
-        Assert.Equal(TimeSpan.FromMinutes(5), options.RevalidateInterval);
-        Assert.Equal(TimeSpan.FromSeconds(5), options.Timeout);
-    }
-
-    [Fact]
-    public void 有効にすると内部URLの末尾をそろえる()
-    {
-        var options = Read(Enabled());
-
-        Assert.True(options.Enabled);
-        Assert.Equal(new Uri("http://pleasanter:8080/"), options.InternalBaseUrl);
-    }
-
-    [Theory]
-    [InlineData(PleasanterSsoOptions.InternalBaseUrlKey)]
-    [InlineData(PleasanterSsoOptions.LoginUrlKey)]
-    public void 有効なのに必須の値が無ければ例外(string missing)
-    {
-        var values = Enabled();
-        values.Remove(missing);
-
-        var exception = Assert.Throws<InvalidOperationException>(() => Read(values));
-        Assert.Contains(missing, exception.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(PleasanterSsoOptions.InternalBaseUrlKey, "ftp://pleasanter")]
-    [InlineData(PleasanterSsoOptions.InternalBaseUrlKey, "pleasanter:8080")]
-    [InlineData(PleasanterSsoOptions.InternalBaseUrlKey, "http://user:pass@pleasanter/")]
-    [InlineData(PleasanterSsoOptions.InternalBaseUrlKey, "http://pleasanter/?x=1")]
-    [InlineData(PleasanterSsoOptions.LoginUrlKey, "javascript:alert(1)")]
-    [InlineData(PleasanterSsoOptions.LoginUrlKey, "//evil.example.com/users/login")]
-    [InlineData(PleasanterSsoOptions.LoginUrlKey, "/\\evil.example.com")]
-    [InlineData(PleasanterSsoOptions.LogoutUrlKey, "javascript:alert(1)")]
-    [InlineData(PleasanterSsoOptions.EnabledKey, "yes")]
-    [InlineData(PleasanterSsoOptions.UnknownUserKey, "Allow")]
-    [InlineData(PleasanterSsoOptions.UnknownUserKey, "1")]
-    [InlineData(PleasanterSsoOptions.RegisterRoleKey, "Root")]
-    [InlineData(PleasanterSsoOptions.RevalidateMinutesKey, "0")]
-    [InlineData(PleasanterSsoOptions.RevalidateMinutesKey, "61")]
-    [InlineData(PleasanterSsoOptions.RevalidateMinutesKey, "five")]
-    [InlineData(PleasanterSsoOptions.TimeoutSecondsKey, "31")]
-    public void 読めない値は黙って既定へ落とさない(string key, string value)
-    {
-        var values = Enabled();
-        values[key] = value;
-
-        Assert.Throws<InvalidOperationException>(() => Read(values));
-    }
-
-    [Theory]
-    [InlineData("https://www.example.jp/users/login")]
-    [InlineData("/users/login?ReturnUrl=%2F")]
-    public void ログイン画面は同じホストのパスか絶対URL(string loginUrl)
-    {
-        var values = Enabled();
-        values[PleasanterSsoOptions.LoginUrlKey] = loginUrl;
-
-        Assert.Equal(loginUrl, Read(values).LoginUrl);
+        Assert.Equal([1, 2, 3], settings.Admin.AllowedDeptIds.ToArray());
+        Assert.Equal([10], settings.Admin.AllowedGroupIds.ToArray());
+        Assert.True(settings.Admin.HasMembershipRestriction);
     }
 
     [Theory]
     [InlineData("q")]
-    [InlineData("q.")]
     [InlineData("q.admin")]
-    [InlineData("Q.ADMIN")]
-    [InlineData(".AspNetCore.Cookies,q.admin")]
-    public void 本アプリのcookieと重なる指定は拒否する(string cookieNames)
+    [InlineData("a b")]
+    [InlineData(",,,")]
+    public void 本アプリのcookieと重なる指定や使えない名前は拒否する(string cookieNames)
     {
         var values = Enabled();
-        values[PleasanterSsoOptions.CookieNamesKey] = cookieNames;
+        values[Keys.CookieNamesKey] = cookieNames;
 
         Assert.Throws<InvalidOperationException>(() => Read(values));
     }
 
     [Theory]
-    [InlineData("a b")]
-    [InlineData("a;b")]
-    [InlineData("a=b")]
-    public void cookieの名前に使えない文字は拒否する(string cookieNames)
+    [InlineData("1")]
+    [InlineData("Administrator")]
+    [InlineData("Editor, SurveyAdministrator")]
+    [InlineData("Root")]
+    public void 登録時の役割は名前だけを受け付け管理者は拒否する(string role)
     {
-        var values = Enabled();
-        values[PleasanterSsoOptions.CookieNamesKey] = cookieNames;
-
-        Assert.Throws<InvalidOperationException>(() => Read(values));
+        Assert.Throws<InvalidOperationException>(() => Read(new() { [Keys.RegisterRoleKey] = role }));
     }
 
-    [Fact]
-    public void 転送するcookieは前方一致で本アプリのものは除く()
+    [Theory]
+    [InlineData("Reject,Register")]
+    [InlineData("1")]
+    [InlineData("other")]
+    public void 未登録の利用者の扱いは名前だけを受け付ける(string value)
     {
-        var options = Read(Enabled());
+        Assert.Throws<InvalidOperationException>(() => Read(new() { [Keys.UnknownUserKey] = value }));
+    }
 
-        Assert.True(options.ShouldForwardCookie(".AspNetCore.Cookies"));
-        Assert.True(options.ShouldForwardCookie(".AspNetCore.CookiesC1"));
-        Assert.True(options.ShouldForwardCookie(".AspNetCore.CookiesC12"));
-        Assert.True(options.ShouldForwardCookie("Pleasanter_SessionGuid"));
-        Assert.False(options.ShouldForwardCookie("q.admin"));
-        Assert.False(options.ShouldForwardCookie("q.admin.pending"));
-        Assert.False(options.ShouldForwardCookie("q.asset"));
-        Assert.False(options.ShouldForwardCookie(".AspNetCore.Antiforgery.x"));
-        Assert.False(options.ShouldForwardCookie(string.Empty));
+    [Theory]
+    [InlineData("REVALIDATEMINUTES", "0")]
+    [InlineData("REVALIDATEMINUTES", "61")]
+    [InlineData("TIMEOUTSECONDS", "0")]
+    [InlineData("TIMEOUTSECONDS", "31")]
+    [InlineData("ENABLED", "yes")]
+    [InlineData("LOGINURL", "//other")]
+    public void 読めない値は黙って既定へ落とさない(string suffix, string value)
+    {
+        var values = Enabled();
+        values["QUESTIONNAIRE_PLEASANTERSSO_" + suffix] = value;
+
+        Assert.Throws<InvalidOperationException>(() => Read(values));
     }
 
     [Fact]
     public void 数値と列挙を読む()
     {
         var values = Enabled();
-        values[PleasanterSsoOptions.UnknownUserKey] = "register";
-        values[PleasanterSsoOptions.RegisterRoleKey] = "SurveyAdministrator";
-        values[PleasanterSsoOptions.RevalidateMinutesKey] = "15";
-        values[PleasanterSsoOptions.TimeoutSecondsKey] = "3";
-        values[PleasanterSsoOptions.CookieNamesKey] = ".AspNetCore.Cookies, MyCookie";
+        values[Keys.UnknownUserKey] = "register";
+        values[Keys.RegisterRoleKey] = "SurveyAdministrator";
+        values[Keys.RevalidateMinutesKey] = "15";
+        values[Keys.TimeoutSecondsKey] = "3";
+        values[Keys.CookieNamesKey] = ".AspNetCore.Cookies, MyCookie";
 
-        var options = Read(values);
+        var settings = Read(values);
 
-        Assert.Equal(PleasanterSsoUnknownUserPolicy.Register, options.UnknownUser);
-        Assert.Equal(AdminRole.SurveyAdministrator, options.RegisterRole);
-        Assert.Equal(TimeSpan.FromMinutes(15), options.RevalidateInterval);
-        Assert.Equal(TimeSpan.FromSeconds(3), options.Timeout);
-        Assert.Equal([".AspNetCore.Cookies", "MyCookie"], options.CookieNamePrefixes.ToArray());
+        Assert.Equal(SessionLink.PleasanterSsoUnknownUserPolicy.Register, settings.Admin.UnknownUser);
+        Assert.Equal(AdminRole.SurveyAdministrator, settings.RegisterRole);
+        Assert.Equal(TimeSpan.FromMinutes(15), settings.Admin.RevalidateInterval);
+        Assert.Equal(TimeSpan.FromSeconds(3), settings.Verification!.Timeout);
+        Assert.Equal(".AspNetCore.Cookies", settings.Verification.CookieName);
+        Assert.Equal(["MyCookie"], settings.Verification.AdditionalCookieNames.ToArray());
+    }
+
+    [Fact]
+    public void cookie名は完全一致で転送し本アプリのcookieは転送しない()
+    {
+        var verification = Read(Enabled()).Verification!;
+        using var client = new SessionLink.PleasanterSsoClient(verification);
+
+        var forwarded = client.GetForwardingCookie(
+            [".AspNetCore.Cookies=a; .AspNetCore.CookiesC1=b; Pleasanter_SessionGuid=c; q.admin=d; .AspNetCore.CookiesX=e"]);
+
+        Assert.Equal(".AspNetCore.Cookies=a; .AspNetCore.CookiesC1=b", forwarded);
     }
 }
 
@@ -216,36 +253,36 @@ public class PleasanterSsoOptionsProviderTests
         var store = new FakeStore(new PleasanterSsoSettingValues
         {
             Enabled = "true",
-            InternalBaseUrl = "http://db-pleasanter/",
+            InternalBaseUrl = "https://db-pleasanter/",
             LoginUrl = "/users/login",
         });
         var provider = Create(
-            new() { [PleasanterSsoOptions.InternalBaseUrlKey] = "http://env-pleasanter:8080/" },
+            new() { [PleasanterSsoDefaults.Keys.InternalBaseUrlKey] = "https://env-pleasanter:8080/" },
             store);
 
         var snapshot = await provider.GetAsync();
 
-        Assert.True(snapshot.Options.Enabled);
-        Assert.Equal(new Uri("http://env-pleasanter:8080/"), snapshot.Options.InternalBaseUrl);
-        Assert.Contains(PleasanterSsoOptions.InternalBaseUrlKey, snapshot.FixedKeys);
+        Assert.True(snapshot.Settings.Enabled);
+        Assert.Equal(new Uri("https://env-pleasanter:8080/"), snapshot.Settings.Verification!.BaseUrl);
+        Assert.Contains(PleasanterSsoDefaults.Keys.InternalBaseUrlKey, snapshot.FixedKeys);
     }
 
     [Fact]
     public async Task 固定項目は画面から保存してもDBの退避値を変えない()
     {
-        var store = new FakeStore(new PleasanterSsoSettingValues { InternalBaseUrl = "http://kept/" });
+        var store = new FakeStore(new PleasanterSsoSettingValues { InternalBaseUrl = "https://kept/" });
         var provider = Create(
-            new() { [PleasanterSsoOptions.InternalBaseUrlKey] = "http://env/" },
+            new() { [PleasanterSsoDefaults.Keys.InternalBaseUrlKey] = "https://env/" },
             store);
 
         await provider.SaveAsync(new PleasanterSsoSettingValues
         {
             Enabled = "true",
-            InternalBaseUrl = "http://from-screen/",
+            InternalBaseUrl = "https://from-screen/",
             LoginUrl = "/users/login",
         });
 
-        Assert.Equal("http://kept/", store.Values.InternalBaseUrl);
+        Assert.Equal("https://kept/", store.Values.InternalBaseUrl);
         Assert.Equal("true", store.Values.Enabled);
     }
 
@@ -253,14 +290,14 @@ public class PleasanterSsoOptionsProviderTests
     public async Task 所属の設定も外部優先で保存とプレビューに反映する()
     {
         var store = new FakeStore(new PleasanterSsoSettingValues { AllowedDeptIds = "10", AllowedGroupIds = "20" });
-        var provider = Create(new() { [PleasanterSsoOptions.AllowedDeptIdsKey] = "30" }, store);
+        var provider = Create(new() { [PleasanterSsoDefaults.Keys.AllowedDeptIdsKey] = "30" }, store);
         var request = new PleasanterSsoSettingValues { AllowedDeptIds = "40", AllowedGroupIds = "50" };
         var preview = await provider.PreviewAsync(request, forceEnabled: false);
-        Assert.Equal([30], preview.Options.AllowedDeptIds.ToArray());
-        Assert.Equal([50], preview.Options.AllowedGroupIds.ToArray());
+        Assert.Equal([30], preview.Settings.Admin.AllowedDeptIds.ToArray());
+        Assert.Equal([50], preview.Settings.Admin.AllowedGroupIds.ToArray());
         Assert.Equal("20", store.Values.AllowedGroupIds);
         var saved = await provider.SaveAsync(request);
-        Assert.Contains(PleasanterSsoOptions.AllowedDeptIdsKey, saved.FixedKeys);
+        Assert.Contains(PleasanterSsoDefaults.Keys.AllowedDeptIdsKey, saved.FixedKeys);
         Assert.Equal("10", store.Values.AllowedDeptIds);
         Assert.Equal("50", store.Values.AllowedGroupIds);
         await Assert.ThrowsAsync<InvalidOperationException>(() => provider.SaveAsync(request with { AllowedGroupIds = "broken" }));
@@ -287,7 +324,7 @@ public class PleasanterSsoOptionsProviderTests
 
         var snapshot = await provider.GetAsync();
 
-        Assert.False(snapshot.Options.Enabled);
+        Assert.False(snapshot.Settings.Enabled);
     }
 
     [Fact]
@@ -304,10 +341,10 @@ public class PleasanterSsoOptionsProviderTests
         await provider.SaveAsync(new PleasanterSsoSettingValues
         {
             Enabled = "true",
-            InternalBaseUrl = "http://pleasanter/",
+            InternalBaseUrl = "https://pleasanter/",
             LoginUrl = "/users/login",
         });
-        Assert.True((await provider.GetAsync()).Options.Enabled);
+        Assert.True((await provider.GetAsync()).Settings.Enabled);
 
         time.Advance(TimeSpan.FromSeconds(31));
         await provider.GetAsync();
@@ -324,12 +361,12 @@ public class PleasanterSsoOptionsProviderTests
             new PleasanterSsoSettingValues
             {
                 Enabled = "false",
-                InternalBaseUrl = "http://pleasanter/",
+                InternalBaseUrl = "https://pleasanter/",
                 LoginUrl = "/users/login",
             },
             forceEnabled: true);
 
-        Assert.True(snapshot.Options.Enabled);
+        Assert.True(snapshot.Settings.Enabled);
         Assert.Null(store.Values.InternalBaseUrl);
     }
 }

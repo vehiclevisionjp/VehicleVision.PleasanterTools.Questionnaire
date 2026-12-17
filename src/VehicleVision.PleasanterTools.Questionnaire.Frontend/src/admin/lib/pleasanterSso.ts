@@ -17,6 +17,7 @@ export type PleasanterSsoFailure =
   | 'disabled'
   | 'setup-required'
   | 'upstream-error'
+  | 'api-unavailable'
   | 'unavailable'
   | 'rate-limited'
   | 'error';
@@ -82,6 +83,7 @@ export function classifyCheck(result: CheckResult): PleasanterSsoCheckOutcome {
     case 'disabled':
     case 'setup-required':
     case 'upstream-error':
+    case 'api-unavailable':
       return { kind: 'failed', reason: code };
   }
 
