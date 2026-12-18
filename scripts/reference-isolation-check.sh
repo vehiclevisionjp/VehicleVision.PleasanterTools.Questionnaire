@@ -1,81 +1,93 @@
 #!/usr/bin/env bash
-# デュアルライセンスを守る既存検査に、既定先・共有先の取り込み検査を補う。
+# 参照ソースがラッパーのビルドに混ざらないことを検査する。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-if command -v python3 > /dev/null 2>&1; then
-    python=python3
-elif command -v python > /dev/null 2>&1; then
-    python=python
-else
-    echo 'Reference isolation check requires Python.' >&2
+source_dirs=()
+for directory in src tests; do
+    if [[ -d "$directory" ]]; then
+        source_dirs+=("$directory")
+    fi
+done
+build_files=(Directory.Build.props)
+shopt -s nullglob
+build_files+=(./*.slnx ./*.sln ./*.targets)
+check_references() {
+    local result=0
+    grep "$@" || result=$?
+    if [[ "$result" -gt 1 ]]; then
+        echo 'Reference isolation scan failed.' >&2
+        exit "$result"
+    fi
+    return "$result"
+}
+# コメントは、取り込みではないので検査しない（根拠として _reference や Implem.* のパスを書いてよい）。
+#   *.cs : 行頭が // /* * のもの（/// の文書コメントを含む）と、行の途中の「空白 + //」以降。
+#   *.csproj と、ビルドの設定ファイル : <!-- ... -->（複数行にまたがるものを含む）。
+# *.csproj とビルドの設定ファイルは、コメントを除いて、Implem. と _reference を一切許さない。
+# *.cs は、コメントを除いて、DB のスキーマ名としての Implem.Pleasanter（PostgreSQL の既定。SQL の文字列やテストの期待値）だけ許す。
+#   許す形: Implem.Pleasanter の直後が、ドット・英数字・アンダースコア・円記号・スラッシュのいずれでもないもの（引用符、角括弧、行末など）。エスケープした引用符（\"）は許す。
+#   許さない形: using / namespace の Implem.*、Implem.Pleasanter.Models のような名前空間の続き、Implem.Libraries など Implem.Pleasanter 以外、_reference。
+# grep の出力（パス:行番号:内容）から、内容のコメントを除く。
+strip_cs_comments() {
+    sed -E -e 's#^([^:]*:[0-9]+:)[[:space:]]*(//|/\*|\*).*$#\1#' -e 's#^([^:]*:[0-9]+:.*[[:space:]])//.*$#\1#'
+}
+# XML のコメント（<!-- ... -->。複数行にまたがるものを含む）を除いた内容に、Implem. か _reference があるか。
+xml_has_reference() {
+    local file
+    for file in "$@"; do
+        [[ -f "$file" ]] || continue
+        if sed -zE 's/<!--([^-]|-[^-]|--[^>])*-->//g' "$file" | grep -Ei 'Implem\.|_reference' > /dev/null; then
+            echo "$file" >&2
+            return 0
+        fi
+    done
+    return 1
+}
+if [[ "${#source_dirs[@]}" -gt 0 ]]; then
+    mapfile -t csproj_files < <(find "${source_dirs[@]}" -name '*.csproj' -not -path '*/node_modules/*' -not -path '*/obj/*')
+    if [[ "${#csproj_files[@]}" -gt 0 ]] && xml_has_reference "${csproj_files[@]}"; then
+        echo 'Reference source must not be imported into the wrapper.' >&2
+        exit 1
+    fi
+    cs_hits="$(grep -RHEn 'Implem\.|_reference' "${source_dirs[@]}" --include='*.cs' | strip_cs_comments || true)"
+    if [[ -n "$cs_hits" ]] &&
+        { printf '%s\n' "$cs_hits" |
+            grep -Ei '(using|namespace)[[:space:]]+(static[[:space:]]+)?(global::)?Implem\.' > /dev/null ||
+          printf '%s\n' "$cs_hits" |
+            sed -E 's/Implem\.Pleasanter(\\"|[^.A-Za-z0-9_\\/]|$)/\1/Ig' |
+            grep -Ei 'Implem\.|_reference' > /dev/null; }; then
+        echo 'Reference source must not be imported into the wrapper.' >&2
+        exit 1
+    fi
+fi
+if xml_has_reference "${build_files[@]}"; then
+    echo 'Reference source must not be included in the solution.' >&2
     exit 1
 fi
-
-"$python" - <<'PY'
-import os
-from pathlib import Path
-import re
-import xml.etree.ElementTree as ET
-
-root = Path.cwd()
-if not (root / "Directory.Build.props").is_file():
-    raise SystemExit("Reference isolation scan failed: Directory.Build.props is missing.")
-patterns = ["_reference"]
-shared = os.environ.get("PLEASANTER_REFERENCE_DIR")
-if shared:
-    reference = Path(shared).resolve()
-    if reference == Path(reference.anchor):
-        raise SystemExit("PLEASANTER_REFERENCE_DIR must not be the filesystem root.")
-    patterns.append(reference.as_posix().casefold())
-    if os.name == "nt" and reference.drive:
-        patterns.append(("/" + reference.drive[0] + reference.as_posix()[2:]).casefold())
-    normalized_shared = shared.replace("\\", "/").casefold()
-    if normalized_shared.startswith("/") or re.match(r"^[a-z]:/", normalized_shared):
-        patterns.append(normalized_shared.rstrip("/"))
-    # Git Bash の絶対パス指定も Windows 側のパスへ正規化する。
-    if os.name == "nt" and re.match(r"^/[a-zA-Z]/", shared):
-        patterns.append((shared[1] + ":" + shared[2:]).casefold())
-
-def has_reference(value):
-    normalized = value.replace("\\", "/").casefold()
-    return any(pattern in normalized for pattern in patterns)
-
-failures = []
-build_files = set()
-for directory in ("src", "tests"):
-    for path in (root / directory).rglob("*"):
-        if {"bin", "obj", "node_modules", "wwwroot"} & set(path.relative_to(root).parts):
-            continue
-        if path.suffix == ".cs":
-            for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-                if has_reference(line):
-                    failures.append(f"{path.relative_to(root)}:{number}")
-        elif path.suffix in (".csproj", ".props", ".targets"):
-            build_files.add(path)
-for pattern in ("*.props", "*.targets", "*.slnx", "*.sln"):
-    build_files.update(root.glob(pattern))
-
-for path in sorted(build_files):
-    if path.suffix == ".sln":
-        values = [line for line in path.read_text(encoding="utf-8-sig").splitlines()
-                  if line.lstrip().startswith("Project(")]
-    else:
-        # XML コメント、Remove/Exclude、DefaultItemExcludes は取り込みではない。
-        tree = ET.parse(path)
-        values = []
-        for element in tree.iter():
-            values.extend(value for key, value in element.attrib.items()
-                          if key in ("Include", "Update", "Project"))
-            if element.tag.rsplit("}", 1)[-1] not in (
-                "DefaultItemExcludes", "DefaultExcludesInProjectFolder",
-                "DefaultItemExcludesInProjectFolder",
-            ):
-                values.append(element.text or "")
-    if any(has_reference(value) or "implem." in value.casefold() for value in values):
-        failures.append(str(path.relative_to(root)))
-
-if failures:
-    raise SystemExit("Reference source must not be imported:\n" + "\n".join(failures))
-print("Reference isolation check passed.")
-PY
+if [[ -n "${PLEASANTER_REFERENCE_DIR:-}" ]]; then
+    reference_dir="$PLEASANTER_REFERENCE_DIR"
+    if command -v cygpath > /dev/null 2>&1; then
+        reference_dir="$(cygpath -am "$reference_dir")"
+    fi
+    reference_dir="${reference_dir//\\//}"
+    if [[ "$reference_dir" != /* && ! "$reference_dir" =~ ^[A-Za-z]:/ ]]; then
+        reference_dir="$PWD/$reference_dir"
+    fi
+    reference_dir="${reference_dir%/}"
+    if [[ -z "$reference_dir" ]]; then
+        echo 'PLEASANTER_REFERENCE_DIR must identify a reference directory, not the filesystem root.' >&2
+        exit 1
+    fi
+    patterns=(-e "$reference_dir" -e "${reference_dir//\//\\}")
+    if command -v cygpath > /dev/null 2>&1; then
+        posix_reference="$(cygpath -au "$reference_dir")"
+        patterns+=(-e "$posix_reference" -e "${posix_reference//\//\\}")
+    fi
+    if check_references -Fin "${patterns[@]}" "${build_files[@]}" ||
+        { [[ "${#source_dirs[@]}" -gt 0 ]] &&
+            check_references -RFin "${patterns[@]}" "${source_dirs[@]}" --include='*.csproj' --include='*.cs'; }; then
+        echo 'Shared reference source must not be imported into the wrapper.' >&2
+        exit 1
+    fi
+fi
+echo 'Reference isolation check passed.'

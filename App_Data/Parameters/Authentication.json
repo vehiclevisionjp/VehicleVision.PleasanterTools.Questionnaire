@@ -28,7 +28,7 @@
   "PleasanterSsoLoginUrl": null,
   "//PleasanterSsoLogoutUrl": "QUESTIONNAIRE_PLEASANTERSSO_LOGOUTURL と同じ。",
   "PleasanterSsoLogoutUrl": null,
-  "//PleasanterSsoCookieNames": "QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES と同じ。",
+  "//PleasanterSsoCookieNames": "QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES と同じ（完全一致。既定は .AspNetCore.Cookies だけ）。",
   "PleasanterSsoCookieNames": null,
   "//PleasanterSsoUnknownUser": "QUESTIONNAIRE_PLEASANTERSSO_UNKNOWNUSER と同じ。",
   "PleasanterSsoUnknownUser": null,

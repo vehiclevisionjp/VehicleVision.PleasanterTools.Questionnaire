@@ -58,6 +58,9 @@ public sealed record PageButtonCondition
 /// <summary>ページ下部のボタン。</summary>
 public sealed record PageButtons
 {
+    /// <summary>次へボタンをページ上部にも表示する。</summary>
+    public bool ShowNextAtTop { get; init; }
+
     public PageButtonCondition? Submit { get; init; }
 
     public PageButtonCondition? Next { get; init; }

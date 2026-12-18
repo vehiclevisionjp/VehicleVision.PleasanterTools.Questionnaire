@@ -86,6 +86,9 @@ public sealed record AdminApiTokenOptions
     /// <summary>トークン 1 本あたりの、書き込みを許す回数（1 分）。</summary>
     public int WritesPerMin { get; init; } = DefaultWritesPerMin;
 
+    /// <summary>期限の日数が、選べる範囲（1 日以上、<see cref="MaxDays"/> 以下）か。</summary>
+    public bool AcceptsDays(int days) => days >= 1 && days <= MaxDays;
+
     /// <summary>設定を読む。範囲外・解釈できない値は、設定名つきで起動を止める。</summary>
     public static AdminApiTokenOptions FromConfiguration(IConfiguration configuration)
     {

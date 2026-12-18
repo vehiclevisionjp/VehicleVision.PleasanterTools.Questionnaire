@@ -489,24 +489,6 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AdminAuthenticator>();
 builder.Services.AddSingleton<AdminPasswordSignInPolicy>();
 
-// **管理画面のパスキー（WebAuthn）**（Issue #1082。親 Core#213）。**既定は無効**（QUESTIONNAIRE_ADMIN_PASSKEY）。
-// 有効なのに RP ID・Origin（_RPID・_ORIGINS）が未設定・空なら、ここで足りない設定名を挙げて起動を止める。
-// **Host ヘッダーから補わない**（偽装されると攻撃者の値になる）。無効の間は検証しない。
-// **経路は常に登録し、無効な間は各入口が 404 を返す**（Core.Web。既存の行は消さない）
-var passkeyOptions = AdminPasskeySettings.FromConfiguration(builder.Configuration, adminAuthOptions.Issuer);
-builder.Services.AddSingleton<IAdminPasskeyStore>(serviceProvider => new AdminPasskeyStore(
-    serviceProvider.GetRequiredService<IDbConnectionFactory>(),
-    serviceProvider.GetRequiredService<TimeProvider>()));
-builder.Services.AddSingleton<IAdminPasskeyChallengeStore>(serviceProvider => new AdminPasskeyChallengeStore(
-    serviceProvider.GetRequiredService<IDbConnectionFactory>(),
-    serviceProvider.GetRequiredService<TimeProvider>()));
-builder.Services.AddSingleton<IPasskeyCredentialStore, PasskeyCredentialStoreAdapter>();
-builder.Services.AddSingleton<IPasskeyChallengeStore, PasskeyChallengeStoreAdapter>();
-builder.Services.AddSingleton<IPasskeyAccounts, PasskeyAccountsAdapter>();
-builder.Services.AddSingleton<IPasskeyAuditSink, PasskeyAuditSink>();
-builder.Services.AddSingleton<IAdminPasskeyHost, AdminPasskeyHost>();
-builder.Services.AddAdminPasskeys(passkeyOptions);
-
 // **外部設定だけで有効にしている従来構成は、起動時の検証も保つ。**
 // 書き間違いを 500 応答になるまで見つけられない構成へ後退させない。
 _ = SamlOptions.FromConfiguration(builder.Configuration);
@@ -527,30 +509,32 @@ builder.Services
 
 // **Pleasanter のログインで管理画面へ入る**（Issue #464）。SAML と同じく、
 // 外部設定 → DB → 既定値の順で要求ごとに読み、管理画面から再起動なしで変えられる。
-// **外部設定の書き間違いは起動時に落とす**（有効・無効は DB 側と組み合わさるので、形だけ確かめる）
-_ = PleasanterSsoOptions.FromValues(key =>
-    key == PleasanterSsoOptions.EnabledKey ? null : builder.Configuration[key]);
-if (builder.Configuration[PleasanterSsoOptions.EnabledKey] is { Length: > 0 } pleasanterSsoEnabled
-    && !bool.TryParse(pleasanterSsoEnabled.Trim(), out _))
+// **外部設定の書き間違いは起動時に落とす**（有効・無効は DB 側と組み合わさるので、形だけ確かめる。
+// 読み取りと検証は SessionLink。内部 URL は常に必須なので、外部設定に無ければ形だけの値で確かめる）
 {
-    throw new InvalidOperationException($"{PleasanterSsoOptions.EnabledKey} must be true or false.");
+    var pleasanterSsoKeys = PleasanterSsoDefaults.Keys;
+    string? PleasanterSsoValue(string key) => key switch
+    {
+        _ when key == pleasanterSsoKeys.EnabledKey => "true",
+        _ when key == pleasanterSsoKeys.LoginUrlKey
+            && string.IsNullOrWhiteSpace(builder.Configuration[key]) => "/",
+        _ when key == pleasanterSsoKeys.InternalBaseUrlKey
+            && string.IsNullOrWhiteSpace(builder.Configuration[key]) => "https://pleasanter.invalid/",
+        _ => builder.Configuration[key],
+    };
+
+    _ = PleasanterSsoOptionsProvider.ReadValues(PleasanterSsoValue);
+    if (builder.Configuration[pleasanterSsoKeys.EnabledKey] is { Length: > 0 } pleasanterSsoEnabled
+        && !bool.TryParse(pleasanterSsoEnabled.Trim(), out _))
+    {
+        throw new InvalidOperationException($"{pleasanterSsoKeys.EnabledKey} must be true or false.");
+    }
 }
 builder.Services.AddSingleton<IPleasanterSsoOptionsProvider, PleasanterSsoOptionsProvider>();
-// **本人確認は Core.Web の検証器を使う**（Issue #706）。HttpClient（cookie を覚えない・転送を追わない・
-// 時間切れは無限で、要求ごとに設定の値で掛ける）も Core.Web が一緒に登録する。
-// ⚠️ **本アプリの値（鍵・ログのカテゴリ）は置き換える前のものをそのまま渡す**（PleasanterSessionVerification）
-builder.Services.AddQuestionnairePleasanterSessionVerifier();
-if (builder.Configuration.GetValue<bool>(SessionLinkVerifier.EnabledSetting))
-{
-    var tenantId = builder.Configuration.GetValue<int>(SessionLinkVerifier.TenantIdSetting);
-    if (tenantId <= 0)
-    {
-        throw new InvalidOperationException($"{SessionLinkVerifier.TenantIdSetting} must be a positive tenant ID.");
-    }
-
-    builder.Services.AddSingleton<IPleasanterSessionVerifier>(services =>
-        new SessionLinkVerifier(services.GetRequiredService<IHttpMessageHandlerFactory>(), tenantId));
-}
+// **本人確認は SessionLink を使う**（Issue #1171）。HttpClient（cookie を覚えない・転送を追わない・
+// 時間切れは無限で、要求ごとに設定の値で掛ける）も一緒に登録する。
+// ⚠️ 利用者の API 利用が禁止されているとき（403）の API キーによる代行は廃止した
+builder.Services.AddQuestionnairePleasanterSsoVerifier();
 builder.Services.AddSingleton<PleasanterSsoAuthenticator>();
 builder.Services.AddSingleton<PleasanterSsoSessionRevalidator>();
 builder.Services.AddSingleton<AdminUserService>();
@@ -1123,10 +1107,6 @@ app.MapAdminLookupEndpoints();
 app.MapAnalyticsEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapAdminSessionEndpoints();
-// **パスキーの口は Core.Web が持つ**（経路は Core の仕様書 3.10.6）。ログインの 2 つの口と、パスワードを受ける再認証の口は、
-// パスワードのログインと**同じ方針名**（admin-login）でレート制限を掛け、同じ IP の同じ枠を共有する（Issue #1082 の設計 2/4）。
-// ⚠️ **監査フィルタ（AuditLogFilter）は掛けない。** 5 つのイベントは Core のサービスが IPasskeyAuditSink へ明示して書くので、二重に残さない
-app.MapAdminPasskeyEndpoints(AdminCsrfGuard.ProtectedPrefix, AdminAuthSchemes.LoginRateLimitPolicy);
 // **経路は常に登録し、無効な間は各入口が 404 にする。**
 // ⚠️ **元は「有効なときだけ生やす」だった**（Issue #166。使わない構成で
 // 認証の外の口を開けたままにしないため）が、**管理画面から設定を変えられるように

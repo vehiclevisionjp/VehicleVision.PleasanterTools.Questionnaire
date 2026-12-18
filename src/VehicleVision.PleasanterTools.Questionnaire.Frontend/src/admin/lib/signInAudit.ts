@@ -35,6 +35,7 @@ const REASON_KEYS: Readonly<Record<string, MessageKey>> = {
   'membership-not-allowed': 'audit.signIn.reason.membership-not-allowed',
   'membership-not-configured': 'audit.signIn.reason.membership-not-configured',
   'no-cookie': 'audit.signIn.reason.no-cookie',
+  'api-unavailable': 'audit.signIn.reason.api-unavailable',
 };
 
 /** 補足から読んだ、ログインの結果と理由。**文言の鍵が無い値は、原文を返す。** */
@@ -112,8 +113,6 @@ export function loginMethodKey(method: string | null | undefined): MessageKey | 
       return 'sessions.method.Saml';
     case 'PleasanterSso':
       return 'sessions.method.PleasanterSso';
-    case 'Passkey':
-      return 'sessions.method.Passkey';
     default:
       return null;
   }

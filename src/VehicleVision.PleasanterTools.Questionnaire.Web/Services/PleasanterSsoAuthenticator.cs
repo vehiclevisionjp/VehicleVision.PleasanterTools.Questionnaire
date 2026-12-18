@@ -1,4 +1,5 @@
 using VehicleVision.PleasanterTools.Questionnaire.Data;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
@@ -15,7 +16,7 @@ public enum PleasanterSsoSignInOutcome
     /// <summary>2 要素が未登録で、かつ設定が <see cref="TwoFactorPolicy.Required"/>。**登録させてから通す。**</summary>
     NeedsTotpEnrollment,
 
-    /// <summary>本アプリに居ないので通さない（<see cref="PleasanterSsoUnknownUserPolicy.Reject"/>）。</summary>
+    /// <summary>本アプリに居ないので通さない（<see cref="SessionLink.PleasanterSsoUnknownUserPolicy.Reject"/>）。</summary>
     Unknown,
 
     /// <summary>止められている利用者。</summary>
@@ -51,7 +52,6 @@ public sealed record PleasanterSsoSignInResult(
 /// </remarks>
 public sealed class PleasanterSsoAuthenticator(
     IAdminUserStore store,
-    IAdminUserSettingsStore settings,
     PasswordHasher hasher,
     AdminAuthOptions authOptions,
     TimeProvider timeProvider,
@@ -60,11 +60,13 @@ public sealed class PleasanterSsoAuthenticator(
     /// <summary>ログイン ID から管理者を決める。居なければ設定に従って作るか断る。</summary>
     public async Task<PleasanterSsoSignInResult> SignInAsync(
         string loginId,
-        PleasanterSsoOptions options,
+        PleasanterSsoSettings settings,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(loginId);
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(settings);
+        var options = settings.Admin;
+        var registerRole = settings.RegisterRole;
 
         var trimmed = loginId.Trim();
         var user = (await store.FindForLoginAsync(trimmed, cancellationToken).ConfigureAwait(false))?.User;
@@ -72,7 +74,7 @@ public sealed class PleasanterSsoAuthenticator(
 
         if (user is null)
         {
-            if (options.UnknownUser != PleasanterSsoUnknownUserPolicy.Register)
+            if (options.UnknownUser != SessionLink.PleasanterSsoUnknownUserPolicy.Register)
             {
                 logger.LogInformation(
                     "Pleasanter から来た利用者 {LoginId} は本アプリに居ないため通しませんでした。",
@@ -80,7 +82,7 @@ public sealed class PleasanterSsoAuthenticator(
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.Unknown);
             }
 
-            if (!AuthenticationOptionsAdapter.IsRegisterRoleAllowed(options.RegisterRole))
+            if (!AuthenticationOptionsAdapter.IsRegisterRoleAllowed(registerRole))
             {
                 logger.LogWarning("Pleasanter SSO の自動登録に許可されない役割のため登録を拒否しました。");
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.NotAllowed);
@@ -92,14 +94,14 @@ public sealed class PleasanterSsoAuthenticator(
                 return new PleasanterSsoSignInResult(PleasanterSsoSignInOutcome.NotAllowed);
             }
 
-            user = await RegisterAsync(trimmed, options.RegisterRole, cancellationToken)
+            user = await RegisterAsync(trimmed, registerRole, cancellationToken)
                 .ConfigureAwait(false);
             registered = true;
 
             logger.LogInformation(
                 "Pleasanter から来た利用者 {LoginId} を {Role} として作りました。",
                 LogSafe.Text(trimmed),
-                options.RegisterRole);
+                registerRole);
         }
 
         if (user.IsDisabled)
@@ -144,14 +146,10 @@ public sealed class PleasanterSsoAuthenticator(
 
         if (created is not null)
         {
-            // **「パスワード未設定」の印を付ける**（Issue #1086）。上の値は誰も知らないので、
-            // パスワードを「使えるログイン方法」へ数えさせない（最後のパスキーを消した JIT 管理者が、締め出されないように）。
-            // 作った直後だけ付ける。**すでに居た管理者の印には触れない**（パスワードで入っている人を未設定にしない）
-            await settings.SetPasswordSetAsync(created.Id, false, cancellationToken).ConfigureAwait(false);
             return created;
         }
 
-        // **同時に同じログイン ID の管理者が作られていたら、その管理者を使う**（役割は上書きしない。印も触れない）
+        // **同時に同じログイン ID の管理者が作られていたら、その管理者を使う**（役割は上書きしない）
         return (await store.FindForLoginAsync(loginId, cancellationToken).ConfigureAwait(false))?.User
             ?? throw new InvalidOperationException("管理者を作れず、既存の管理者も見つからなかった。");
     }

@@ -55,6 +55,27 @@ test.describe('分岐', () => {
     await expect(page.getByText('サービス名')).toBeHidden();
   });
 
+  test('上部の次へボタンは末尾と同じ入力チェックと分岐を使う', async ({ page }) => {
+    const survey = await prepareBranchingSurvey(page.request, demoSiteId, 'Paged', true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/f/${survey.publicId}`);
+
+    const next = page.getByRole('button', { name: '参加登録へ', exact: true });
+    await expect(next).toHaveCount(2);
+    await expect(next.first()).toBeInViewport();
+    await next.first().click();
+    await expect(page.getByRole('heading', { name: 'ご利用について' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ご意見' })).toBeHidden();
+
+    await page.getByRole('radio', { name: 'いいえ' }).check();
+    await next.first().click();
+    await expect(page.getByRole('heading', { name: 'ご意見' })).toBeVisible();
+    await expect(next).toHaveCount(0);
+    await page.getByRole('button', { name: '戻る', exact: true }).click();
+    await next.last().click();
+    await expect(page.getByRole('heading', { name: 'ご意見' })).toBeVisible();
+  });
+
   test('選んだ選択肢でページを飛ばす', async ({ page }) => {
     test.skip(publicId === '', '先の試験でアンケートを公開できていない');
 

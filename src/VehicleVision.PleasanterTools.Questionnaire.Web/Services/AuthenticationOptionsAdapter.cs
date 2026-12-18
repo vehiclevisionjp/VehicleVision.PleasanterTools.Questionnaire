@@ -1,5 +1,6 @@
 using System.Globalization;
 using VehicleVision.PleasanterTools.Questionnaire.Data;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
@@ -44,6 +45,20 @@ internal static class AuthenticationOptionsAdapter
         {
             // Core の日本語文言は既存と同一。証明書の元の例外も従来と同じ位置に保つ。
             throw new InvalidOperationException(exception.Message, exception.InnerException);
+        }
+    }
+
+    /// <summary>SessionLink の設定の誤り（Pleasanter のログイン）を、既存の例外型（<see cref="InvalidOperationException"/>）で伝える。</summary>
+    /// <remarks>文言は SessionLink の日本語（値は含まない）。誤った鍵は文言に含まれる。</remarks>
+    internal static T ReadSso<T>(Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (SessionLink.PleasanterSsoSettingException exception)
+        {
+            throw new InvalidOperationException(exception.Message, exception);
         }
     }
 }

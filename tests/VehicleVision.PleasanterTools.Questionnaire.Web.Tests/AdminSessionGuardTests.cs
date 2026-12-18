@@ -393,16 +393,11 @@ public class AdminSessionGuardTests
     private static SessionSso PleasanterSso(int userId = 7, DateTimeOffset? verifiedAt = null) =>
         new(Pleasanter: new PleasanterSsoKeys(1, userId, verifiedAt ?? Start.AddHours(-1)));
 
-    private static Action<IServiceCollection> Pleasanter(PleasanterSessionResult result) =>
+    private static Action<IServiceCollection> Pleasanter(PleasanterSsoResult result) =>
         services => services
             .AddSingleton<IPleasanterSsoOptionsProvider>(new StaticPleasanterSsoOptionsProvider(
-                new PleasanterSsoOptions
-                {
-                    Enabled = true,
-                    InternalBaseUrl = new Uri("http://pleasanter/"),
-                    LoginUrl = "/users/login",
-                }))
-            .AddSingleton<IPleasanterSessionVerifier>(new FakePleasanterSessionVerifier(result))
+                SsoTestSettings.Create()))
+            .AddSingleton<IPleasanterSsoVerifier>(new FakePleasanterSsoVerifier(result))
             .AddSingleton<PleasanterSsoSessionRevalidator>();
 
     [Fact]
@@ -410,9 +405,9 @@ public class AdminSessionGuardTests
     {
         var (context, harness) = await ValidateAsync(await SignInAsync(
             sso: PleasanterSso(),
-            configure: Pleasanter(new PleasanterSessionResult(
-                PleasanterSessionStatus.Authenticated,
-                new PleasanterIdentity(1, 7, "admin", null)))));
+            configure: Pleasanter(new PleasanterSsoResult(
+                PleasanterSsoStatus.Authenticated,
+                new PleasanterSsoIdentity(1, 7, "admin", null)))));
 
         Assert.NotNull(context.Principal);
         Assert.Empty(harness.Auth.SignedOutSchemes);
@@ -426,7 +421,7 @@ public class AdminSessionGuardTests
     {
         var (context, harness) = await ValidateAsync(await SignInAsync(
             sso: PleasanterSso(),
-            configure: Pleasanter(PleasanterSessionResult.Unauthenticated("http-401"))));
+            configure: Pleasanter(PleasanterSsoResult.Unauthenticated("http-401"))));
 
         Assert.Null(context.Principal);
         Assert.Contains(AdminAuthSchemes.Session, harness.Auth.SignedOutSchemes);
@@ -442,7 +437,7 @@ public class AdminSessionGuardTests
     {
         var (context, harness) = await ValidateAsync(await SignInAsync(
             sso: PleasanterSso(),
-            configure: Pleasanter(PleasanterSessionResult.Error("timeout"))));
+            configure: Pleasanter(PleasanterSsoResult.Error("timeout"))));
 
         Assert.Null(context.Principal);
         Assert.Contains(AdminAuthSchemes.Session, harness.Auth.SignedOutSchemes);
@@ -452,12 +447,12 @@ public class AdminSessionGuardTests
     [Fact]
     public async Task 合言葉で入ったセッションはPleasanterに問い合わせない()
     {
-        var verifier = new FakePleasanterSessionVerifier(PleasanterSessionResult.Error("unused"));
+        var verifier = new FakePleasanterSsoVerifier(PleasanterSsoResult.Error("unused"));
         var (context, _) = await ValidateAsync(await SignInAsync(
             configure: services => services
                 .AddSingleton<IPleasanterSsoOptionsProvider>(
-                    new StaticPleasanterSsoOptionsProvider(new PleasanterSsoOptions()))
-                .AddSingleton<IPleasanterSessionVerifier>(verifier)
+                    new StaticPleasanterSsoOptionsProvider(PleasanterSsoSettings.Disabled))
+                .AddSingleton<IPleasanterSsoVerifier>(verifier)
                 .AddSingleton<PleasanterSsoSessionRevalidator>()));
 
         Assert.NotNull(context.Principal);

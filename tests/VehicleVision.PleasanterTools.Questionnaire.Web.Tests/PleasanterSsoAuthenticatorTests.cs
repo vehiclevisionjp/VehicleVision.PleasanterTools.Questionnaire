@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using VehicleVision.PleasanterTools.Questionnaire.Data;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
+using SessionLink = VehicleVision.PleasanterTools.SessionLink;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 
@@ -28,24 +29,16 @@ public class PleasanterSsoAuthenticatorTests
             time,
             new PleasanterSsoAuthenticator(
                 store,
-                store,
                 hasher,
                 new AdminAuthOptions { TwoFactor = twoFactor },
                 time,
                 NullLogger<PleasanterSsoAuthenticator>.Instance));
     }
 
-    private static PleasanterSsoOptions Options(
-        PleasanterSsoUnknownUserPolicy unknownUser = PleasanterSsoUnknownUserPolicy.Reject,
-        AdminRole registerRole = AdminRole.Editor) => new()
-        {
-            Enabled = true,
-            InternalBaseUrl = new Uri("http://pleasanter/"),
-            LoginUrl = "/users/login",
-            UnknownUser = unknownUser,
-            RegisterRole = registerRole,
-            AllowedDeptIds = [10],
-        };
+    private static PleasanterSsoSettings Options(
+        SessionLink.PleasanterSsoUnknownUserPolicy unknownUser = SessionLink.PleasanterSsoUnknownUserPolicy.Reject,
+        AdminRole registerRole = AdminRole.Editor) =>
+        SsoTestSettings.Create(unknownUser: unknownUser, registerRole: registerRole.ToString(), allowedDeptIds: [10]);
 
     private static async Task<AdminUser> AddAsync(Harness harness, bool isDisabled = false)
     {
@@ -84,7 +77,7 @@ public class PleasanterSsoAuthenticatorTests
     {
         var harness = Create();
         var result = await harness.Authenticator.SignInAsync(LoginId,
-            Options(PleasanterSsoUnknownUserPolicy.Register, role));
+            Options(SessionLink.PleasanterSsoUnknownUserPolicy.Register, role));
         Assert.Equal(PleasanterSsoSignInOutcome.NotAllowed, result.Outcome);
         Assert.False(result.Registered);
         Assert.Empty(await harness.Store.ListAsync());
@@ -131,7 +124,7 @@ public class PleasanterSsoAuthenticatorTests
 
         var result = await harness.Authenticator.SignInAsync(
             LoginId,
-            Options(PleasanterSsoUnknownUserPolicy.Register, AdminRole.SurveyAdministrator));
+            Options(SessionLink.PleasanterSsoUnknownUserPolicy.Register, AdminRole.SurveyAdministrator));
 
         Assert.Equal(PleasanterSsoSignInOutcome.SignedIn, result.Outcome);
         Assert.True(result.Registered);
@@ -140,9 +133,6 @@ public class PleasanterSsoAuthenticatorTests
         var (_, passwordHash) = (await harness.Store.FindForLoginAsync(LoginId))!.Value;
         Assert.False(harness.Hasher.Verify(string.Empty, passwordHash).Verified);
         Assert.False(harness.Hasher.Verify(LoginId, passwordHash).Verified);
-
-        // **パスワード未設定の印が付く**（Issue #1086）。最後のパスキーを消した JIT 管理者を締め出さないため
-        Assert.False(await harness.Store.GetPasswordSetAsync(stored.Id));
     }
 
     [Theory]
@@ -156,10 +146,8 @@ public class PleasanterSsoAuthenticatorTests
             await AddAsync(harness);
         }
 
-        var result = await harness.Authenticator.SignInAsync(LoginId, new PleasanterSsoOptions
-        {
-            UnknownUser = PleasanterSsoUnknownUserPolicy.Register,
-        });
+        var result = await harness.Authenticator.SignInAsync(LoginId, SsoTestSettings.Create(
+            enabled: false, unknownUser: SessionLink.PleasanterSsoUnknownUserPolicy.Register));
         Assert.Equal(existing ? PleasanterSsoSignInOutcome.SignedIn : PleasanterSsoSignInOutcome.NotAllowed, result.Outcome);
         Assert.False(result.Registered);
         Assert.Equal(existing ? 1 : 0, (await harness.Store.ListAsync()).Count);
@@ -208,24 +196,19 @@ public class PleasanterSsoSessionRevalidatorTests
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-09-24T12:00:00Z");
     private const string SessionId = "session-handle-1";
 
-    private static PleasanterSsoOptions Options(bool enabled = true) => new()
-    {
-        Enabled = enabled,
-        InternalBaseUrl = new Uri("http://pleasanter/"),
-        LoginUrl = "/users/login",
-        RevalidateInterval = TimeSpan.FromMinutes(5),
-    };
+    private static PleasanterSsoSettings Options(bool enabled = true) =>
+        SsoTestSettings.Create(enabled: enabled, revalidateInterval: TimeSpan.FromMinutes(5));
 
     private static System.Security.Claims.ClaimsPrincipal Principal(DateTimeOffset verifiedAt, int userId = 7) =>
         new(new System.Security.Claims.ClaimsIdentity(
-            PleasanterSsoClaims.Create(PleasanterSsoClaims.Keys(new PleasanterIdentity(1, userId, "admin", null), verifiedAt)),
+            PleasanterSsoClaims.Create(PleasanterSsoClaims.Keys(new PleasanterSsoIdentity(1, userId, "admin", null), verifiedAt)),
             "test"));
 
-    private static (PleasanterSsoSessionRevalidator Revalidator, FakePleasanterSessionVerifier Verifier, FakeTimeProvider Time)
-        Create(PleasanterSessionResult result, bool enabled = true)
+    private static (PleasanterSsoSessionRevalidator Revalidator, FakePleasanterSsoVerifier Verifier, FakeTimeProvider Time)
+        Create(PleasanterSsoResult result, bool enabled = true)
     {
         var time = new FakeTimeProvider(Now);
-        var verifier = new FakePleasanterSessionVerifier(result);
+        var verifier = new FakePleasanterSsoVerifier(result);
         return (
             new PleasanterSsoSessionRevalidator(
                 new StaticPleasanterSsoOptionsProvider(Options(enabled)),
@@ -236,8 +219,8 @@ public class PleasanterSsoSessionRevalidatorTests
             time);
     }
 
-    private static PleasanterSessionResult Same() =>
-        new(PleasanterSessionStatus.Authenticated, new PleasanterIdentity(1, 7, "admin", null));
+    private static PleasanterSsoResult Same() =>
+        new(PleasanterSsoStatus.Authenticated, new PleasanterSsoIdentity(1, 7, "admin", null));
 
     private static DefaultHttpContext Request()
     {
@@ -263,7 +246,7 @@ public class PleasanterSsoSessionRevalidatorTests
     [Fact]
     public async Task 間隔内なら問い合わせずに通す()
     {
-        var (revalidator, verifier, _) = Create(PleasanterSessionResult.Error("unused"));
+        var (revalidator, verifier, _) = Create(PleasanterSsoResult.Error("unused"));
 
         var result = await revalidator.RevalidateAsync(Request(), Principal(Now.AddMinutes(-4)), SessionId);
 
@@ -295,7 +278,7 @@ public class PleasanterSsoSessionRevalidatorTests
     public async Task 別人に替わっていれば落とす()
     {
         var (revalidator, _, _) = Create(
-            new PleasanterSessionResult(PleasanterSessionStatus.Authenticated, new PleasanterIdentity(1, 8, "other", null)));
+            new PleasanterSsoResult(PleasanterSsoStatus.Authenticated, new PleasanterSsoIdentity(1, 8, "other", null)));
 
         var result = await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
 
@@ -306,7 +289,7 @@ public class PleasanterSsoSessionRevalidatorTests
     public async Task 別テナントの同じ利用者IDでも落とす()
     {
         var (revalidator, _, _) = Create(
-            new PleasanterSessionResult(PleasanterSessionStatus.Authenticated, new PleasanterIdentity(2, 7, "admin", null)));
+            new PleasanterSsoResult(PleasanterSsoStatus.Authenticated, new PleasanterSsoIdentity(2, 7, "admin", null)));
 
         var result = await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
 
@@ -318,7 +301,7 @@ public class PleasanterSsoSessionRevalidatorTests
     {
         var (revalidator, verifier, time) = Create(Same());
         await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
-        verifier.Result = new PleasanterSessionResult(PleasanterSessionStatus.NotAllowed, Reason: "membership-not-allowed");
+        verifier.Result = new PleasanterSsoResult(PleasanterSsoStatus.NotAllowed, Reason: "membership-not-allowed");
         time.Advance(TimeSpan.FromMinutes(6));
         Assert.Equal(PleasanterSsoRevalidation.Rejected,
             await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId));
@@ -327,7 +310,7 @@ public class PleasanterSsoSessionRevalidatorTests
     [Fact]
     public async Task ログアウトしていれば落とす()
     {
-        var (revalidator, _, _) = Create(PleasanterSessionResult.Unauthenticated("http-401"));
+        var (revalidator, _, _) = Create(PleasanterSsoResult.Unauthenticated("http-401"));
 
         var result = await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
 
@@ -341,7 +324,7 @@ public class PleasanterSsoSessionRevalidatorTests
         await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
 
         // **一度通った後でも、問い合わせられなければ通さない**
-        verifier.Result = PleasanterSessionResult.Error("timeout");
+        verifier.Result = PleasanterSsoResult.Error("timeout");
         time.Advance(TimeSpan.FromMinutes(6));
         var result = await revalidator.RevalidateAsync(Request(), Principal(Now.AddHours(-1)), SessionId);
 

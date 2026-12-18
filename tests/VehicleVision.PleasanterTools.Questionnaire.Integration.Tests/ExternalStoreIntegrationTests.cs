@@ -202,10 +202,7 @@ public class ExternalStoreIntegrationTests
 
         try
         {
-            // 鍵から導けない方式（パスキー）は、保存した値が返る
-            var passkeyId = await store.CreateWithViaAsync(
-                userId, AdminSessionKinds.Session, TimeSpan.FromMinutes(5), SessionVia.Passkey);
-            // 明示しない作り方は、導き方（SAML → Pleasanter → パスワード）の結果が保存される
+            // 作るときに、導き方（SAML → Pleasanter → パスワード）の結果が保存される
             var passwordId = await store.CreateAsync(userId, AdminSessionKinds.Session, TimeSpan.FromMinutes(5));
             var samlId = await store.CreateAsync(
                 userId, AdminSessionKinds.Session, TimeSpan.FromMinutes(5),
@@ -228,8 +225,7 @@ public class ExternalStoreIntegrationTests
             await database.SetAddAsync($"{prefix}user:{userId:N}", legacyHandle);
 
             var listed = (await store.ListForUserAsync(userId)).ToDictionary(row => row.Handle, row => row.Via);
-            Assert.Equal(4, listed.Count);
-            Assert.Equal(SessionVia.Passkey, listed[store.HandleOf(passkeyId)]);
+            Assert.Equal(3, listed.Count);
             Assert.Equal(SessionVia.Password, listed[store.HandleOf(passwordId)]);
             Assert.Equal(SessionVia.Saml, listed[store.HandleOf(samlId)]);
             Assert.Equal(SessionVia.Pleasanter, listed[legacyHandle]);

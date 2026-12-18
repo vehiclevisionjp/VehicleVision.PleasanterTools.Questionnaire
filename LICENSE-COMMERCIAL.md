@@ -64,13 +64,25 @@ DotNetClient は LGPL-3.0-or-later・AGPL-3.0-or-later・商用ライセンス�
 - DotNetClient を単体で利用する場合と、VehicleVision.PleasanterTools 以外へ組み込む場合は、DotNetClient の条件によります
 <!-- license:end dotnetclient-terms -->
 
+<!-- license:begin sessionlink-terms=on -->
+## 共通部品 SessionLink との関係
+
+本ソフトウェアは、当社の共通部品 SessionLink（`VehicleVision.PleasanterTools.SessionLink` の NuGet パッケージ）を利用します。
+SessionLink は LGPL-3.0-or-later・AGPL-3.0-or-later・商用ライセンスのトリプルライセンスで、著作権者は当社です
+（[`LICENSING.md`](LICENSING.md) の依存の節を参照）。
+**本ソフトウェアの商用ライセンスは、本ソフトウェアに組み込まれた SessionLink を含みます。**
+
+- 本ソフトウェアの商用契約を結んだ方には、組み込まれた SessionLink を、本ソフトウェアと同じ条件で提供します
+- SessionLink を単体で利用する場合と、VehicleVision.PleasanterTools 以外へ組み込む場合は、SessionLink の条件によります
+<!-- license:end sessionlink-terms -->
+
 <!-- license:begin sni-terms=on -->
 ## 頒布先に守っていただく条件
 
 本ソフトウェアの配置物（SQL Server に接続する Windows 向け）には、Microsoft の
 `Microsoft.Data.SqlClient.SNI.runtime`（Microsoft Software License Terms）が含まれます。
 この許諾は頒布者に、頒布先へ次の条件への同意を求めることを義務づけています。
-**個別の契約書にも、同程度以上の条件を盛り込みます**（出典: パッケージ 7.1.0 内の `LICENSE.txt`、参照日 2026-10-27）。
+**個別の契約書にも、同程度以上の条件を盛り込みます**（出典: パッケージ 8.0.0 内の `LICENSE.txt`。7.1.0 の全文と同一であることを 2026-11-29 に確認）。
 
 - 当該部品を本ソフトウェアの一部としてのみ利用し、単体で共有・公開・貸与・再配布しないこと
 - 当該部品を逆コンパイル・逆アセンブルせず、Microsoft の表示を削除・変更しないこと

@@ -248,6 +248,45 @@ public class PleasanterGatewayTests
         Assert.Empty(stub.Requests);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task APIキーが未設定なら_通信せず_認証の失敗として返す(string apiKey)
+    {
+        // DotNetClient 0.6.0 からは空のキーが ArgumentException になる。BaseUrl の誤りに化けさせない（Issue #1161）
+        var stub = new Stub(_ => Json(HttpStatusCode.OK, OkBody));
+        var gateway = CreateWithApiKey(stub, "https://pleasanter.example.test", apiKey);
+
+        var response = await gateway.CreateAsync(1, Record());
+
+        Assert.Equal(PleasanterErrorKind.Unauthorized, response.ErrorKind);
+        Assert.Null(response.StatusCode);
+        Assert.False(await gateway.CheckConnectionAsync());
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task APIキーが未設定でも_BaseUrlが使えなければ設定の誤りとして例外()
+    {
+        var stub = new Stub(_ => Json(HttpStatusCode.OK, OkBody));
+        var gateway = CreateWithApiKey(stub, "http://pleasanter:8080", string.Empty);
+
+        await Assert.ThrowsAsync<PleasanterConfigurationException>(() => gateway.CreateAsync(1, Record()));
+        await Assert.ThrowsAsync<PleasanterConfigurationException>(() => gateway.CheckConnectionAsync());
+        Assert.Empty(stub.Requests);
+    }
+
+    private static PleasanterGateway CreateWithApiKey(HttpMessageHandler handler, string baseUrl, string apiKey) =>
+        new(
+            new HttpClient(handler),
+            new PleasanterOptions
+            {
+                BaseUrl = baseUrl,
+                ApiKey = apiKey,
+                ApiVersion = 1.1m,
+                ApiKeyUserTimeZoneId = "Asia/Tokyo",
+            });
+
     [Fact]
     public async Task 接続できなければ_Unknown_URLもAPIキーも出さない()
     {
@@ -314,12 +353,13 @@ public class PleasanterGatewayTests
     public async Task 本番の経路は_リダイレクトを辿らず_APIキーを転送先へ再送しない()
     {
         var targetHits = 0;
-        using var target = new LoopbackServer(_ => targetHits++);
-        using var origin = new LoopbackServer(context =>
+        using var target = new LoopbackServer(() =>
         {
-            context.Response.StatusCode = 307;
-            context.Response.RedirectLocation = $"{target.Url}/api/items/1/Create";
+            Interlocked.Increment(ref targetHits);
+            return "HTTP/1.1 200 OK\r\n";
         });
+        using var origin = new LoopbackServer(
+            () => $"HTTP/1.1 307 Temporary Redirect\r\nLocation: {target.Url}/api/items/1/Create\r\n");
 
         using var client = Dnc.PleasanterHttp.CreateClient();
         var gateway = new PleasanterGateway(
@@ -330,60 +370,122 @@ public class PleasanterGatewayTests
 
         Assert.Equal(PleasanterErrorKind.Permanent, response.ErrorKind);
         Assert.Equal(307, response.StatusCode);
-        Assert.Equal(0, targetHits);
+        Assert.Equal(0, Volatile.Read(ref targetHits));
     }
 
-    /// <summary>ループバックで受ける小さなサーバー（別のホストに見立てる）。</summary>
+    /// <summary>
+    /// ループバックで受ける小さな HTTP サーバー（別のホストに見立てる）。
+    /// ポートは OS に決めさせる（<see cref="System.Net.Sockets.TcpListener"/> をポート 0 で待ち受け、そのまま使う）。
+    /// 番号を自前で選ぶと、使用中のポートや OS が予約する範囲に当たって失敗するため（Issue #1157）。
+    /// 待ち受けに失敗したら、その例外をそのまま出す。
+    /// </summary>
     private sealed class LoopbackServer : IDisposable
     {
-        private readonly HttpListener _listener = new();
+        private static readonly byte[] HeaderEnd = "\r\n\r\n"u8.ToArray();
+        private readonly System.Net.Sockets.TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stopping = new();
         private readonly Task _loop;
 
-        public LoopbackServer(Action<HttpListenerContext> handle)
+        /// <param name="respond">応答の状態行とヘッダー（各行 CRLF 終わり。本文は空で返す）。</param>
+        public LoopbackServer(Func<string> respond)
         {
-            // 空いているポートを探す
-            for (var attempt = 0; ; attempt++)
-            {
-                var port = Random.Shared.Next(20000, 60000);
-                _listener.Prefixes.Clear();
-                _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-                try
-                {
-                    _listener.Start();
-                    Url = $"http://127.0.0.1:{port}";
-                    break;
-                }
-                catch (HttpListenerException) when (attempt < 20)
-                {
-                }
-            }
-
-            _loop = Task.Run(async () =>
-            {
-                while (_listener.IsListening)
-                {
-                    HttpListenerContext context;
-                    try
-                    {
-                        context = await _listener.GetContextAsync();
-                    }
-                    catch (Exception)
-                    {
-                        return;
-                    }
-
-                    handle(context);
-                    context.Response.Close();
-                }
-            });
+            _listener.Start();
+            Url = $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}";
+            _loop = Task.Run(() => ServeAsync(respond, _stopping.Token));
         }
 
-        public string Url { get; } = string.Empty;
+        public string Url { get; }
 
         public void Dispose()
         {
-            _listener.Close();
+            _stopping.Cancel();
+            _listener.Stop();
+
+            // 受け付けの途中で落ちていれば、ここで例外として出る（隠さない）
             _loop.Wait(TimeSpan.FromSeconds(5));
+            _stopping.Dispose();
+        }
+
+        private async Task ServeAsync(Func<string> respond, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                System.Net.Sockets.TcpClient connection;
+                try
+                {
+                    connection = await _listener.AcceptTcpClientAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                using (connection)
+                {
+                    var stream = connection.GetStream();
+                    await ReadRequestAsync(stream, cancellationToken);
+                    var head = respond() + "Content-Length: 0\r\nConnection: close\r\n\r\n";
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellationToken);
+                }
+            }
+        }
+
+        /// <summary>要求をヘッダーと本文（Content-Length の分）まで読み切る。読み残すと、閉じたときに相手へ RST が届くため。</summary>
+        private static async Task ReadRequestAsync(Stream stream, CancellationToken cancellationToken)
+        {
+            var received = new List<byte>();
+            var buffer = new byte[4096];
+            int headerLength;
+            while ((headerLength = IndexOf(received, HeaderEnd)) < 0)
+            {
+                var read = await stream.ReadAsync(buffer, cancellationToken);
+                if (read == 0)
+                {
+                    throw new IOException("要求のヘッダーの途中で接続が閉じられた。");
+                }
+
+                received.AddRange(buffer.AsSpan(0, read).ToArray());
+            }
+
+            var headers = Encoding.ASCII.GetString([.. received.Take(headerLength)]);
+            var contentLength = headers.Split("\r\n")
+                .Where(line => line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                .Select(line => int.Parse(line["Content-Length:".Length..].Trim(), System.Globalization.CultureInfo.InvariantCulture))
+                .FirstOrDefault();
+            var remaining = contentLength - (received.Count - headerLength - HeaderEnd.Length);
+            while (remaining > 0)
+            {
+                var read = await stream.ReadAsync(buffer.AsMemory(0, Math.Min(buffer.Length, remaining)), cancellationToken);
+                if (read == 0)
+                {
+                    throw new IOException("要求の本文の途中で接続が閉じられた。");
+                }
+
+                remaining -= read;
+            }
+        }
+
+        private static int IndexOf(List<byte> source, byte[] value)
+        {
+            for (var i = 0; i + value.Length <= source.Count; i++)
+            {
+                var matched = true;
+                for (var j = 0; j < value.Length; j++)
+                {
+                    if (source[i + j] != value[j])
+                    {
+                        matched = false;
+                        break;
+                    }
+                }
+
+                if (matched)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
     }
 }

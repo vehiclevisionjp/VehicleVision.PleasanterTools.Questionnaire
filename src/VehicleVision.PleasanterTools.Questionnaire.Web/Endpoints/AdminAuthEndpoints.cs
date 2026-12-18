@@ -48,7 +48,6 @@ public static class AdminAuthEndpoints
             AdminPasswordSignInPolicy passwordSignIn,
             AdminAuthOptions options,
             AdminApiTokenOptions apiTokenOptions,
-            AdminPasskeyOptions passkeyOptions,
             BotMitigationOptionsProvider botOptionsProvider,
             IMailSettingsProvider mailSettings,
             ILoggerFactory loggerFactory,
@@ -57,7 +56,7 @@ public static class AdminAuthEndpoints
             var setupRequired = await store.CountAsync(cancellationToken).ConfigureAwait(false) == 0;
             var saml = (await samlProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
             var pleasanterSso = (await pleasanterSsoProvider.GetAsync(cancellationToken).ConfigureAwait(false))
-                .Options;
+                .Settings;
             var mailReady = await MailReadiness.IsReadyAsync(
                 mailSettings,
                 loggerFactory.CreateLogger("VehicleVision.PleasanterTools.Questionnaire.Web.AdminSession"),
@@ -68,14 +67,10 @@ public static class AdminAuthEndpoints
             // ⚠️ **設定の中身は返さない**（証明書・EntityID は画面に要らない）
             var samlEnabled = saml.Enabled;
 
-            // **パスキーが使えるかも未認証の相手に返す**（Issue #1082）。ログイン画面のタブを出すため。
-            // ⚠️ **設定の中身（RP ID・Origin）は返さない。** 認証済みの応答にも同じ値を返す（マイアカウントの管理の出し分け）
-            var passkeyEnabled = passkeyOptions.Enabled;
-
             // **Pleasanter のログインも同じ扱い**（Issue #464）。
             // 返すのはブラウザで開くログイン画面の URL だけ。**内部 URL は返さない**
             var pleasanterSsoEnabled = pleasanterSso.Enabled;
-            var pleasanterSsoLoginUrl = pleasanterSsoEnabled ? pleasanterSso.LoginUrl : null;
+            var pleasanterSsoLoginUrl = pleasanterSsoEnabled ? pleasanterSso.Admin.LoginUrl : null;
 
             // **合言葉を塞げるのは、ほかの入口（SAML か Pleasanter）が有効な間だけ**
             var passwordSignInEnabled =
@@ -116,8 +111,8 @@ public static class AdminAuthEndpoints
                 var viaPleasanterSso = session.Principal?.FindFirst(PleasanterSsoClaims.UserId) is not null;
                 var pleasanterSsoLogoutUrl = pleasanterSsoEnabled
                     && viaPleasanterSso
-                    && pleasanterSso.LogoutUrl.Length > 0
-                        ? pleasanterSso.LogoutUrl
+                    && pleasanterSso.Admin.LogoutUrl.Length > 0
+                        ? pleasanterSso.Admin.LogoutUrl
                         : null;
 
                 return Results.Ok(new
@@ -142,7 +137,6 @@ public static class AdminAuthEndpoints
                     pleasanterSsoEnabled,
                     pleasanterSsoLoginUrl,
                     passwordSignInEnabled,
-                    passkeyEnabled,
                     captchaEnabled = botOptions.AdminCaptcha.Enabled,
 
                     // **IdP へログアウトを頼めるか**（Issue #191）。
@@ -200,7 +194,6 @@ public static class AdminAuthEndpoints
                 pleasanterSsoEnabled,
                 pleasanterSsoLoginUrl,
                 passwordSignInEnabled,
-                passkeyEnabled,
                 captchaEnabled = botOptions.AdminCaptcha.Enabled,
             });
         });
@@ -605,14 +598,10 @@ public static class AdminAuthEndpoints
     /// それ以外の入り方では <c>null</c>。
     /// ⚠️ **SAML のアサーション全体は残さない。** 要らないものを持たない。
     /// </param>
-    /// <param name="via">
-    /// 入った方式（<see cref="SessionVia"/>）。パスキーのように鍵から導けない方式を保存するときだけ渡す（Issue #1082）。
-    /// </param>
     internal static async Task SignInSessionAsync(
         HttpContext context,
         Guid userId,
-        SessionSso? sso = null,
-        string? via = null)
+        SessionSso? sso = null)
     {
         var sessions = context.RequestServices.GetRequiredService<AdminSessionManager>();
 
@@ -625,8 +614,7 @@ public static class AdminAuthEndpoints
             AdminSessionKinds.Session,
             userId,
             AdminAuthSchemes.SessionLifetime,
-            sso,
-            via).ConfigureAwait(false);
+            sso).ConfigureAwait(false);
     }
 
     /// <summary>ログイン ID とパスワード。</summary>

@@ -8,9 +8,8 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 public class AuthenticationOptionsAdapterTests
 {
     [Fact]
-    public void 設定キーの定数はCoreへ渡す接頭辞と一致する()
+    public void SAMLの設定キーの定数はCoreへ渡す接頭辞と一致する()
     {
-        AssertKeys(typeof(PleasanterSsoOptions), new PleasanterSsoSettingKeys("QUESTIONNAIRE_"));
         AssertKeys(typeof(SamlOptions), new SamlSettingKeys("QUESTIONNAIRE_"));
     }
 
@@ -40,8 +39,6 @@ public class AuthenticationOptionsAdapterTests
     [MemberData(nameof(NamedRoles))]
     public void アプリ固有の役割名と複合表記を従来どおり受け付ける(string raw, AdminRole expected)
     {
-        Assert.Equal(expected, PleasanterSsoOptions.FromValues(
-            key => key == PleasanterSsoOptions.RegisterRoleKey ? raw : null).RegisterRole);
         Assert.Equal(expected, SamlOptions.FromValues(SamlValues(SamlOptions.RegisterRoleKey, raw)).RegisterRole);
     }
 
@@ -51,14 +48,8 @@ public class AuthenticationOptionsAdapterTests
     [InlineData("3")]
     [InlineData("4")]
     [InlineData("-0")]
-    public void 数値の役割はSSOで拒否しSAMLで受け付ける(string raw)
+    public void 数値の役割はSAMLで受け付ける(string raw)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(
-            key => key == PleasanterSsoOptions.RegisterRoleKey ? raw : null));
-        Assert.Equal(
-            $"{PleasanterSsoOptions.RegisterRoleKey} に知らない値が入っています: {raw}"
-            + "（使えるのは Editor / SurveyAdministrator / UserAdministrator / Auditor）",
-            exception.Message);
         Assert.Equal(Enum.Parse<AdminRole>(raw),
             SamlOptions.FromValues(SamlValues(SamlOptions.RegisterRoleKey, raw)).RegisterRole);
     }
@@ -80,9 +71,6 @@ public class AuthenticationOptionsAdapterTests
             $"{SamlOptions.RegisterRoleKey} に知らない値が入っています: {raw.Trim()}"
             + "（使えるのは Editor / SurveyAdministrator / UserAdministrator / Auditor）",
             exception.Message);
-        var sso = Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(
-            key => key == PleasanterSsoOptions.RegisterRoleKey ? raw : null));
-        Assert.Contains("使えるのは Editor / SurveyAdministrator / UserAdministrator / Auditor", sso.Message);
     }
 
     [Theory]
@@ -112,38 +100,6 @@ public class AuthenticationOptionsAdapterTests
     {
         Assert.Throws<InvalidOperationException>(() => SamlOptions.FromValues(
             key => key == SamlOptions.RegisterRoleKey ? raw : null));
-        Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(
-            key => key == PleasanterSsoOptions.RegisterRoleKey ? raw : null));
-    }
-
-    public static TheoryData<string, string, string> SsoErrors => new()
-    {
-        { "ENABLED", "yes", "QUESTIONNAIRE_PLEASANTERSSO_ENABLED は true か false で指定してください: yes" },
-        { "ENABLED", "true",
-            "QUESTIONNAIRE_PLEASANTERSSO_ENABLED を有効にしたときは QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL が要ります。" },
-        { "REVALIDATEMINUTES", "0", "QUESTIONNAIRE_PLEASANTERSSO_REVALIDATEMINUTES は 1 以上 60 以下の整数で指定してください: 0" },
-        { "TIMEOUTSECONDS", "31", "QUESTIONNAIRE_PLEASANTERSSO_TIMEOUTSECONDS は 1 以上 30 以下の整数で指定してください: 31" },
-        { "UNKNOWNUSER", "1", "QUESTIONNAIRE_PLEASANTERSSO_UNKNOWNUSER に知らない値が入っています: 1（使えるのは Reject / Register）" },
-        { "COOKIENAMES", "a b", "QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES に cookie の名前として使えない文字があります: a b" },
-        { "COOKIENAMES", "q", "QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES に本アプリの cookie（q. で始まる名前）と重なる指定があります: q" },
-        { "COOKIENAMES", ",,,", "QUESTIONNAIRE_PLEASANTERSSO_COOKIENAMES に転送する cookie の名前がありません。" },
-        { "INTERNALBASEURL", "/relative",
-            "QUESTIONNAIRE_PLEASANTERSSO_INTERNALBASEURL は http(s) の絶対 URL で書いてください（問い合わせ文字列・資格情報は不可）: /relative" },
-        { "LOGINURL", "//other",
-            "QUESTIONNAIRE_PLEASANTERSSO_LOGINURL は / で始まる同じホストのパスか、http(s) の絶対 URL で書いてください: //other" },
-        { "ALLOWEDDEPTIDS", new string('1', 1025),
-            "QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDDEPTIDS は正の ID を 64 件以内、1024 文字以内で指定してください。" },
-        { "ALLOWEDGROUPIDS", "0", "QUESTIONNAIRE_PLEASANTERSSO_ALLOWEDGROUPIDS は正の ID をカンマか改行で区切って指定してください。" },
-    };
-
-    [Theory]
-    [MemberData(nameof(SsoErrors))]
-    public void SSOの構造化例外を既存の型と日本語文言へ写し替える(string suffix, string raw, string expected)
-    {
-        var exception = Assert.Throws<InvalidOperationException>(() => PleasanterSsoOptions.FromValues(
-            key => key == "QUESTIONNAIRE_PLEASANTERSSO_" + suffix ? raw : null));
-        Assert.Equal(expected, exception.Message);
-        Assert.Null(exception.InnerException);
     }
 
     public static TheoryData<string, string?, string> SamlErrors => new()

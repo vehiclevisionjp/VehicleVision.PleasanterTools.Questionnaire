@@ -332,12 +332,16 @@ public static class AdminSamlEndpoints
             ClaimsPrincipal principal,
             ISamlOptionsProvider optionsProvider,
             SamlReauthService reauth,
-            AdminApiTokenOptions tokenOptions,
             IAdminSessionStore sessions,
             IDataProtectionProvider protectionProvider,
             CancellationToken cancellationToken) =>
         {
             var options = (await optionsProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
+
+            // 機能の有効・無効は起動時の設定（環境変数）で決まり、要求の値ではない。
+            // ラムダの引数にすると CodeQL（cs/user-controlled-bypass）が要求の値と見なして誤検知するため、
+            // 登録済みのサービスとして取り出す（Issue #1149。挙動は同じ）
+            var tokenOptions = context.RequestServices.GetRequiredService<AdminApiTokenOptions>();
             var sessionId = principal.FindFirstValue(AdminSessionManager.SessionIdClaim);
             var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
 

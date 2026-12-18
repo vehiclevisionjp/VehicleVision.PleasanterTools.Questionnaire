@@ -21,7 +21,7 @@ public static class RemovedSsoButtonLabelSettings
     public static readonly IReadOnlyList<string> Names =
     [
         SamlOptions.ButtonLabelKey,
-        PleasanterSsoOptions.ButtonLabelKey,
+        PleasanterSsoDefaults.Keys.ButtonLabelKey,
         "SamlButtonLabel",
         "PleasanterSsoButtonLabel",
     ];

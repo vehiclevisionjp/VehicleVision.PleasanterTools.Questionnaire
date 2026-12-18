@@ -83,7 +83,7 @@ public class MigrationCommandApplicationTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        start.ArgumentList.Add(typeof(PleasanterSsoOptions).Assembly.Location);
+        start.ArgumentList.Add(typeof(VehicleVision.PleasanterTools.Questionnaire.Web.Services.PleasanterSsoSettings).Assembly.Location);
         foreach (var argument in args)
         {
             start.ArgumentList.Add(argument);

@@ -182,3 +182,6 @@ jobs:
 
       - name: 既定先と共有先の参照ソースの隔離を検査する
         run: bash ./scripts/reference-isolation-check.sh
+
+      - name: 参照ソースの隔離の検査を検証する（ネットワーク不要）
+        run: bash ./scripts/test-reference-isolation-check.sh

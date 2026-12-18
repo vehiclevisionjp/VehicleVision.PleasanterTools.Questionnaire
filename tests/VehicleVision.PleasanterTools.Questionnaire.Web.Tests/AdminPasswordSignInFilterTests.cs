@@ -111,7 +111,7 @@ public class AdminPasswordSignInFilterTests
             NullLogger<AdminPasswordSignInPolicy>.Instance);
         return new AdminPasswordSignInFilter(
             new StaticSamlProvider(samlEnabled),
-            new StaticPleasanterSsoOptionsProvider(new PleasanterSsoOptions { Enabled = pleasanterSsoEnabled }),
+            new StaticPleasanterSsoOptionsProvider(SsoTestSettings.Create(enabled: pleasanterSsoEnabled)),
             policy);
     }
 }

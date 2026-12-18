@@ -93,7 +93,7 @@ public static class AdminSignInSettingsEndpoints
     {
         var saml = (await samlProvider.GetAsync(cancellationToken).ConfigureAwait(false)).Options;
         var pleasanterSso = (await pleasanterSsoProvider.GetAsync(cancellationToken).ConfigureAwait(false))
-            .Options;
+            .Settings;
         return saml.Enabled || pleasanterSso.Enabled;
     }
 

@@ -30,7 +30,6 @@
     tabId,
     type LoginMethod,
   } from '../lib/loginTabs';
-  import PasskeySignIn from './PasskeySignIn.svelte';
   import type { AdminSession } from '../lib/types';
   import { t } from '../lib/i18n/state.svelte';
 
@@ -124,6 +123,8 @@
         return t('signIn.pleasanterError.setupRequired');
       case 'upstream-error':
         return t('signIn.pleasanterError.upstream');
+      case 'api-unavailable':
+        return t('signIn.pleasanterError.apiUnavailable');
       case 'rate-limited':
         return t('signIn.pleasanterError.rateLimited');
       case 'unavailable':
@@ -258,8 +259,6 @@
     availableMethods({
       ssoAvailable: !isSetup && (session.samlEnabled === true || pleasanterAvailable),
       passwordAvailable: passwordSignInEnabled,
-      // **サーバが使えると返したときだけ**（Issue #1068）。最初の管理者を作る画面には出さない
-      passkeyAvailable: !isSetup && session.passkeyEnabled === true,
     }),
   );
   const tabbed = $derived(shouldShowTabs(methods));
@@ -273,8 +272,6 @@
     switch (method) {
       case 'sso':
         return t('signIn.tabSso');
-      case 'passkey':
-        return t('signIn.tabPasskey');
       default:
         return t('signIn.tabPassword');
     }
@@ -506,17 +503,12 @@
           >
             {#if method === 'sso'}
               {@render ssoButtons(false)}
-            {:else if method === 'passkey'}
-              <PasskeySignIn {onadvance} />
             {:else}
               {@render passwordForm()}
             {/if}
           </div>
         {/each}
       </div>
-    {:else if methods[0] === 'passkey'}
-      <!-- パスキーだけが使えるとき（通常のセクション） -->
-      <PasskeySignIn {onadvance} />
     {:else}
       {#if passwordSignInEnabled}
         {@render passwordForm()}
