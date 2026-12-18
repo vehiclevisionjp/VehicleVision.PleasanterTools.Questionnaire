@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
+using SharedFixedWindowRateLimiter = VehicleVision.PleasanterTools.Questionnaire.Web.Services.SharedFixedWindowRateLimiter;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 
