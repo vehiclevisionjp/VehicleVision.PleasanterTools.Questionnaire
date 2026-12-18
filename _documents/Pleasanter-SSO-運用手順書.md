@@ -159,10 +159,13 @@ cookie の認証（`context.Authenticated`）と本アプリ側の流れは本�
 
 #### 実機確認
 
-2026-12-18 に Pleasanter 1.5.10.0（PostgreSQL）と Questionnaire 0.23.0 を使った。両方の利用者が Pleasanter にログインでき、本人の API キーは未発行、個別の「API の利用を許可」は付与していない。
+2026-12-18 に Pleasanter 1.5.10.0（PostgreSQL）と Questionnaire 0.23.0 を使った。両方の利用者が Pleasanter にログインできた。
+本人の API キーは未発行で、個別の「API の利用を許可」は付与していない。
 
 - 既存の設定で API を使える利用者は、管理画面へのログインに成功し、セッション確認が `authenticated: true` になった。
-- 個人設定で API 利用を禁止した利用者は、Pleasanter が HTTP 403 を返した。Questionnaire のログイン確認も HTTP 403（`api-unavailable`）を返し、管理画面のセッションを発行しなかった。セッション確認は HTTP 200 で `authenticated: false` を返した。
+- 個人設定で API 利用を禁止した利用者は、Pleasanter が HTTP 403 を返した。
+  Questionnaire のログイン確認も HTTP 403（`api-unavailable`）を返し、管理画面のセッションを発行しなかった。
+  セッション確認は HTTP 200 で `authenticated: false` を返した。
 
 ## 3. 決めていること（変えないこと）
 
