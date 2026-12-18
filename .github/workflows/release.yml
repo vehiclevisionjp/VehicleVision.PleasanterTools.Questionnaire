@@ -305,10 +305,13 @@ jobs:
           # ライセンスだけを足す。ZIP の直下がそのまま wwwroot になる形にする。
           cp -a App_Data "$publish_dir/App_Data"
           cp LICENSE LICENSING.md LICENSE-COMMERCIAL.md NOTICE "$publish_dir/"
+          cp -R _documents "$publish_dir/"
 
           # 発行コマンドが成功しても、フロントエンドを先に作り忘れると画面が無い
           # ZIP ができる。利用者が配置してから気付かないよう、Release 前に止める。
           required=(
+            "_documents/Pleasanter-SSO-運用手順書.md"
+            "_documents/導入-更新運用手順書.md"
             VehicleVision.PleasanterTools.Questionnaire.Web.dll
             web.config
             wwwroot/index.html
