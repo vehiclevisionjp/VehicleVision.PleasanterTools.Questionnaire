@@ -153,7 +153,8 @@ cookie の認証（`context.Authenticated`）と本アプリ側の流れは本�
   許可する組織・グループの判定も、利用者本人の cookie で所属を取る（API キーを使わない）
 - 許可できない運用では、SAML など別のログイン方法を使う
 
-**Pleasanter のログインを使う利用者には、API の利用を許可しておくこと。**
+**ログイン時の本人確認に利用者本人の API キーは不要。** すでに Pleasanter の API を使える利用者に、個別の「API の利用を許可」を追加する必要はない。
+ルックアップや回答の代理投稿にはサーバ側で設定した API キーを使う。
 （旧版では、本アプリの API キーで代わりに確かめられたため、API を禁止したまま使えた。更新前に確認する）
 
 ## 3. 決めていること（変えないこと）
@@ -242,7 +243,8 @@ curl -s -b jar.txt -H "Content-Type: application/json" \
 ### 5.2 利用者の API 利用を禁止している Pleasanter
 
 `User.json` の `DisableApi` などで利用者の API 利用を禁止していると、その利用者は Pleasanter のログインで入れない（2.3）。
-Pleasanter のログインを使う利用者には、API の利用を許可する（`DisableApi` のときは利用者の `AllowApi`）。
+利用者の既定が API 利用禁止の場合は、その利用者の `AllowApi` を確認する。
+すでに Pleasanter の API を使える利用者に、個別の「API の利用を許可」を追加する必要はない。
 
 ## 6. 2 要素認証の扱い
 
