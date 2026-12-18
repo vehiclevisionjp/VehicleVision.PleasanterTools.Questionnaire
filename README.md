@@ -88,6 +88,14 @@ GitHub Release には、Azure App Service（Windows Web App を基本とし、Li
   [`_documents/Pleasanter-SSO-運用手順書.md`](_documents/Pleasanter-SSO-運用手順書.md)
 - 設定の一覧: [`_documents/設定パラメータ一覧.md`](_documents/設定パラメータ一覧.md)
 
+### Pleasanter の API キーとログイン条件
+
+- **アンケートのデータ連携**。ルックアップや回答の代理投稿には、サーバ側で設定した API キーを使います。
+  キーの持ち主には、対象サイトの読み取り（Read）や作成など、連携で行う操作に必要な権限を付けます。
+- **管理画面の Pleasanter ログイン**。SessionLink が利用者本人の Cookie で `POST /api/users/get` を呼び、本人情報を読み取ります。
+  利用者本人の API キーの発行は不要です。Pleasanter ですでに API を使える利用者に、個別の「API の利用を許可」を追加する必要もありません。
+  利用者の API 呼び出しが禁止されていると、読み取りでも `403` になり、この方式ではログインできません。
+
 ## 破壊的変更（0.13.x から更新する場合）
 
 - 検証用の環境変数 `PLEASANTER_ALLOW_INSECURE_HTTP` を `VVPT_PLEASANTER_ALLOW_INSECURE_HTTP` へ改名した。
