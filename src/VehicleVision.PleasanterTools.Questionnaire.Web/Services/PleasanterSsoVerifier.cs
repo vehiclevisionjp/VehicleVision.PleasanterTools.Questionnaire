@@ -65,7 +65,8 @@ public interface IPleasanterSsoVerifier
 /// 時間切れは要求ごとに設定の値で掛ける。
 /// </para>
 /// </remarks>
-public sealed class PleasanterSsoVerifier(IHttpMessageHandlerFactory handlers, ILoggerFactory loggerFactory)
+public sealed class PleasanterSsoVerifier(IHttpMessageHandlerFactory handlers, ILoggerFactory loggerFactory,
+    IConfiguration? appConfiguration = null)
     : IPleasanterSsoVerifier
 {
     /// <summary>問い合わせに使う HttpClient（のハンドラー）の名前。</summary>
@@ -109,7 +110,7 @@ public sealed class PleasanterSsoVerifier(IHttpMessageHandlerFactory handlers, I
         return result;
     }
 
-    private static async Task<PleasanterSsoResult> VerifyCoreAsync(
+    private async Task<PleasanterSsoResult> VerifyCoreAsync(
         SessionLink.PleasanterSsoClient client,
         string[] headers,
         PleasanterSsoSettings settings,
@@ -133,6 +134,42 @@ public sealed class PleasanterSsoVerifier(IHttpMessageHandlerFactory handlers, I
             || string.IsNullOrWhiteSpace(session.LoginId))
         {
             return PleasanterSsoResult.Error("invalid-row");
+        }
+
+        var privileged = appConfiguration is not null && appConfiguration.GetValue<int?>("PleasanterSso:PrivilegedTenantId") == tenantId
+            && appConfiguration.GetSection("PleasanterSso:PrivilegedUsers").Get<string[]>() is { } privilegedUsers
+            && privilegedUsers.Contains(session.LoginId, StringComparer.Ordinal);
+        var requireTenantManager = appConfiguration?.GetValue<bool>("PleasanterSso:RequireTenantManager") == true;
+        var tenantManagerOrPolicy = appConfiguration?.GetValue<bool>("PleasanterSso:TenantManagerOrLoginPolicy") == true;
+        if (!privileged && requireTenantManager && (session.TenantManager != true || tenantManagerOrPolicy))
+        {
+            return new(PleasanterSsoStatus.NotAllowed, Reason: "tenant-manager-required");
+        }
+
+        if (!privileged && !(tenantManagerOrPolicy && session.TenantManager == true))
+        {
+            var policy = appConfiguration?.GetSection("PleasanterSso:LoginPolicy")
+                .Get<SessionLink.LoginPolicyRules>(o => o.ErrorOnUnknownConfiguration = true);
+            if (policy is null && tenantManagerOrPolicy)
+            {
+                return new PleasanterSsoResult(PleasanterSsoStatus.NotAllowed, Reason: "login-policy-denied");
+            }
+
+            if (policy is not null)
+            {
+                var outcome = await client.EvaluateLoginPolicyAsync(
+                    headers, tenantId, session, policy, cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (!outcome.Allowed)
+                {
+                    return outcome.Membership switch
+                    {
+                        SessionLink.MembershipCheck.Found => new(PleasanterSsoStatus.NotAllowed, Reason: "login-policy-denied"),
+                        SessionLink.MembershipCheck.ApiUnavailable => PleasanterSsoResult.Error(PleasanterSsoResult.ApiUnavailableReason),
+                        SessionLink.MembershipCheck.NotLoggedIn => PleasanterSsoResult.Unauthenticated("membership-not-logged-in"),
+                        _ => PleasanterSsoResult.Error("membership-unavailable"),
+                    };
+                }
+            }
         }
 
         var identity = new PleasanterSsoIdentity(tenantId, session.UserId, session.LoginId.Trim(), session.DisplayName);
