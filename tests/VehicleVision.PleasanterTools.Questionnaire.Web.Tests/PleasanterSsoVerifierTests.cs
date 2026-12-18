@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 using SessionLink = VehicleVision.PleasanterTools.SessionLink;
@@ -38,6 +39,46 @@ public class PleasanterSsoVerifierTests
         Assert.Equal(ForwardedCookies, handlers.ForwardedCookie);
         Assert.Equal("/api/users/get", handlers.Paths.Single());
         Assert.Equal(PleasanterSsoVerifier.HttpClientName, handlers.HandlerName);
+    }
+
+    [Fact]
+    public async Task テナント管理者条件が有効なら管理者情報のない本人を拒否する()
+    {
+        using var handlers = new StubHandlers(HttpStatusCode.OK, OwnUser());
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PleasanterSso:RequireTenantManager"] = "true",
+            ["PleasanterSso:LoginPolicy:Tenant"] = "Allow",
+        }).Build();
+        var verifier = new PleasanterSsoVerifier(handlers, NullLoggerFactory.Instance, configuration);
+
+        var result = await verifier.VerifyAsync(BrowserCookies, Settings());
+
+        Assert.Equal(PleasanterSsoStatus.NotAllowed, result.Status);
+        Assert.Equal("tenant-manager-required", result.Reason);
+        Assert.Equal(["/api/users/get"], handlers.Paths);
+    }
+
+    [Theory]
+    [InlineData(3, "sso-user1", true)]
+    [InlineData(4, "sso-user1", false)]
+    [InlineData(3, "SSO-USER1", false)]
+    public async Task 特権ユーザーは設定したテナントとログインIDが一致するときだけ通す(
+        int privilegedTenant, string privilegedLogin, bool allowed)
+    {
+        using var handlers = new StubHandlers(HttpStatusCode.OK, OwnUser());
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["PleasanterSso:RequireTenantManager"] = "true",
+            ["PleasanterSso:LoginPolicy:Tenant"] = "Deny",
+            ["PleasanterSso:PrivilegedTenantId"] = privilegedTenant.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["PleasanterSso:PrivilegedUsers:0"] = privilegedLogin,
+        }).Build();
+        var verifier = new PleasanterSsoVerifier(handlers, NullLoggerFactory.Instance, configuration);
+
+        var result = await verifier.VerifyAsync(BrowserCookies, Settings());
+
+        Assert.Equal(allowed ? PleasanterSsoStatus.Authenticated : PleasanterSsoStatus.NotAllowed, result.Status);
     }
 
     [Theory]
