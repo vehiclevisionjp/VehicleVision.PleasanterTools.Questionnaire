@@ -19,7 +19,7 @@
     <!-- Pleasanter のログインの本人確認は SessionLink（NuGet）へ集約した（Issue #1171） -->
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.8.0" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Web" Version="0.8.0" />
-    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.7.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.8.0" />
   </ItemGroup>
 
   <ItemGroup>
