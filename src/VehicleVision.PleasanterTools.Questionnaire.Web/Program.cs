@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
 using Scalar.AspNetCore;
 using StackExchange.Redis;
+using VehicleVision.PleasanterTools.Core.Web;
 using VehicleVision.PleasanterTools.Questionnaire.Core.Attachments;
 using VehicleVision.PleasanterTools.Questionnaire.Core.Definitions;
 using VehicleVision.PleasanterTools.Questionnaire.Core.Mapping;
@@ -150,7 +151,7 @@ if (sharedStateOptions.UseRedis || useRedisSessionStore)
 builder.Services.AddSingleton(sharedStateOptions);
 if (sharedStateOptions.UseRedis)
 {
-    builder.Services.AddSingleton<ISharedRateLimitStore, RedisSharedRateLimitStore>();
+    builder.Services.AddSingleton<IRateLimitCounterAdvanced, RedisRateLimitCounter>();
     builder.Services.AddSingleton<ISharedBacklogStateStore, RedisSharedBacklogStateStore>();
 }
 
@@ -290,7 +291,7 @@ builder.Services.AddSingleton(new LookupPublicOptions());
 // 書き間違いは設定名つきで起動時に止める。無効でも管理側（定義の編集・保存・接続試験など）は使える
 builder.Services.AddSingleton(LookupFeatureOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<ILookupRateGate>(serviceProvider => new LookupRateGate(
-    serviceProvider.GetService<ISharedRateLimitStore>(),
+    serviceProvider.GetService<IRateLimitCounterAdvanced>(),
     serviceProvider.GetRequiredService<ILogger<LookupRateGate>>()));
 builder.Services.AddSingleton<LookupConcurrencyGate>();
 // 参照元の不備（502）の管理者通知（Issue #833）。既存の管理者通知の表へ立てる。窓は LookupPublicOptions の既定値
@@ -547,7 +548,7 @@ builder.Services.AddSingleton<IAdminApiTokenStore, AdminApiTokenStore>();
 builder.Services.AddSingleton<AdminApiTokenService>();
 // 枠（認証の失敗は IP ごとの別枠・トークン単位の枠。#1027）と、トークンの出来事の監査（認証の失敗・403・枠の超過）
 builder.Services.AddSingleton(serviceProvider => new AdminApiTokenRateGate(
-    serviceProvider.GetService<ISharedRateLimitStore>(),
+    serviceProvider.GetService<IRateLimitCounterAdvanced>(),
     serviceProvider.GetRequiredService<ILogger<AdminApiTokenRateGate>>()));
 builder.Services.AddSingleton<AdminApiTokenAuditor>();
 
@@ -737,9 +738,12 @@ builder.Services
     .Configure<IServiceProvider, ILoggerFactory>((options, serviceProvider, loggerFactory) =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var sharedRateLimits = serviceProvider.GetService<ISharedRateLimitStore>();
+    var sharedRateLimitCounter = serviceProvider.GetService<IRateLimitCounterAdvanced>();
     var settings = serviceProvider.GetRequiredService<AppSettingsMonitor>();
-    var rateLimitLogger = loggerFactory.CreateLogger("SharedRateLimit");
+    var sharedRateLimits = sharedRateLimitCounter is null
+        ? null
+        : SharedRateLimiting.CreateWithLocalFallback(
+            sharedRateLimitCounter, loggerFactory.CreateLogger("SharedRateLimit"));
 
     // **複数の軸で掛ける。** 1 つの軸だけでは抜けられる
     options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
@@ -758,8 +762,7 @@ builder.Services
                     ? "QUESTIONNAIRE_ASSET_REQUESTS_PER_MIN"
                     : "QUESTIONNAIRE_REQUESTS_PER_MIN"),
                 TimeSpan.FromMinutes(1),
-                sharedRateLimits,
-                rateLimitLogger);
+                sharedRateLimits);
         }),
         PartitionedRateLimiter.Create<HttpContext, string>(context =>
             // ⚠️ **publicId を持たない要求はこの段で数えない**（Issue #311）。
@@ -768,8 +771,7 @@ builder.Services
                 context.Request.RouteValues["publicId"]?.ToString(),
                 settings.GetInt32("QUESTIONNAIRE_FORM_REQUESTS_PER_MIN"),
                 TimeSpan.FromMinutes(1),
-                sharedRateLimits,
-                rateLimitLogger)));
+                sharedRateLimits)));
 
     // **回答の送信だけ別枠にする。** 書き込みは読み取りより高くつくので、
     // 画面を開くだけの要求と同じ枠で数えない。
@@ -780,8 +782,7 @@ builder.Services
             "submit",
             settings.GetInt32("QUESTIONNAIRE_SUBMITS_PER_MIN"),
             TimeSpan.FromMinutes(1),
-            sharedRateLimits,
-            rateLimitLogger));
+            sharedRateLimits));
 
     // **ログインの試行だけは別枠で厳しくする。**
     // 全体の枠に紛れさせると、1 分に 60 回の総当たりが通ってしまう。
@@ -794,8 +795,7 @@ builder.Services
             "login",
             settings.GetInt32("QUESTIONNAIRE_LOGIN_ATTEMPTS_PER_5MIN"),
             TimeSpan.FromMinutes(5),
-            sharedRateLimits,
-            rateLimitLogger));
+            sharedRateLimits));
 
     // **Pleasanter のログインの確認は別枠にする**（Issue #464）。
     // 画面は Pleasanter でのログインを待つ間この入口を繰り返し呼ぶため、
@@ -806,8 +806,7 @@ builder.Services
             "pleasanter-sso",
             AdminPleasanterSsoEndpoints.CheckRequestsPer5Minutes,
             TimeSpan.FromMinutes(5),
-            sharedRateLimits,
-            rateLimitLogger));
+            sharedRateLimits));
 
     // **救済トークンは合言葉と同じ上限値の専用枠にする。**
     // 通常の管理画面表示で枠を消費せず、救済への攻撃で通常ログインまで妨害されないため。
@@ -818,8 +817,7 @@ builder.Services
                 "admin-rescue",
                 settings.GetInt32("QUESTIONNAIRE_LOGIN_ATTEMPTS_PER_5MIN"),
                 TimeSpan.FromMinutes(5),
-                sharedRateLimits,
-                rateLimitLogger)
+                sharedRateLimits)
             : RateLimitPartition.GetNoLimiter("admin-page"));
 
     // **試し送信は 1 分に 3 通まで。** 任意の宛先へは送れないが、
@@ -830,8 +828,7 @@ builder.Services
             "auto-reply-test-send",
             3,
             TimeSpan.FromMinutes(1),
-            sharedRateLimits,
-            rateLimitLogger));
+            sharedRateLimits));
 });
 
 var app = builder.Build();

@@ -97,56 +97,6 @@ internal sealed class SharedStateWarning(ILogger logger, TimeProvider? timeProvi
     }
 }
 
-/// <summary>共有固定窓の加算結果。</summary>
-public readonly record struct SharedRateLimitResult(bool Acquired, TimeSpan RetryAfter);
-
-/// <summary>共有固定窓を数える口。</summary>
-public interface ISharedRateLimitStore
-{
-    ValueTask<SharedRateLimitResult> AcquireAsync(
-        string partition,
-        int permitCount,
-        int permitLimit,
-        TimeSpan window,
-        CancellationToken cancellationToken = default);
-}
-
-/// <summary>Redis で固定窓を数える。</summary>
-public sealed class RedisSharedRateLimitStore(
-    IConnectionMultiplexer connection,
-    SharedStateOptions options) : ISharedRateLimitStore
-{
-    private const string AcquireScript =
-        "local count = redis.call('INCRBY', KEYS[1], ARGV[1]); "
-        + "if count == tonumber(ARGV[1]) then redis.call('PEXPIRE', KEYS[1], ARGV[3]); end; "
-        + "local ttl = redis.call('PTTL', KEYS[1]); "
-        + "return {count, ttl};";
-
-    public async ValueTask<SharedRateLimitResult> AcquireAsync(
-        string partition,
-        int permitCount,
-        int permitLimit,
-        TimeSpan window,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var result = (RedisResult[]?)await connection.GetDatabase()
-            .ScriptEvaluateAsync(
-                AcquireScript,
-                [options.KeyPrefix + "rate:" + partition],
-                [permitCount, permitLimit, Math.Max(1L, (long)window.TotalMilliseconds)])
-            .ConfigureAwait(false)
-            ?? throw new InvalidOperationException("Redis からレート制限の結果が返らなかった。");
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var count = (long)result[0];
-        var ttlMilliseconds = Math.Max(0L, (long)result[1]);
-        return new SharedRateLimitResult(
-            count <= permitLimit,
-            TimeSpan.FromMilliseconds(ttlMilliseconds));
-    }
-}
-
 /// <summary>共有した滞留の状態。</summary>
 public sealed record SharedBacklogState(
     int Total,

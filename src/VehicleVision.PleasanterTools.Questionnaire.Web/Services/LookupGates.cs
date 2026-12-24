@@ -1,5 +1,6 @@
-using System.Collections.Concurrent;
-using System.Threading.RateLimiting;
+using Microsoft.Extensions.Logging.Abstractions;
+using VehicleVision.PleasanterTools.Core.Web;
+using VehicleVision.PleasanterTools.Core.Web.RateLimiting;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
@@ -33,19 +34,28 @@ public interface ILookupRateGate
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>既存の共有レート制限ストアを再利用した枠。</summary>
+/// <summary>Core の共有レート制限を使う枠。</summary>
 /// <remarks>
 /// <para>
 /// 共有ストアがあるときは複数インスタンスで枠を共有する。**ストアの障害時は
-/// プロセス内の枠へ退避せず拒否する**（既存の <see cref="SharedFixedWindowRateLimiter"/> と違い、
-/// 退避すると枠が緩むため。仕様書 6.2 節）。ストアが構成されていない単一構成では、プロセス内の固定窓で数える。
+/// プロセス内の枠へ退避せず拒否する**（ほかの枠と違い、退避すると枠が緩むため。仕様書 6.2 節）。
+/// ストアが構成されていない単一構成では、プロセス内の固定窓で数える。
 /// </para>
 /// <para>数え先のキーも例外の内容もログへ出さない（例外は型名だけ）。</para>
 /// </remarks>
-public sealed class LookupRateGate(ISharedRateLimitStore? store, ILogger<LookupRateGate> logger)
-    : ILookupRateGate, IDisposable
+public sealed class LookupRateGate(IRateLimitCounterAdvanced? counter, ILogger<LookupRateGate> logger)
+    : ILookupRateGate
 {
-    private readonly ConcurrentDictionary<string, PartitionedRateLimiter<string>> local = new();
+    // Core の枠は失敗を例外ごと記録するので、ロガーは渡さず、型名だけを下の数えで記録する
+    private readonly SharedRateLimiter limiter = new(
+        new TypeNameLoggingCounter(counter ?? new InMemoryRateLimitCounter(), logger),
+        TimeProvider.System,
+        NullLogger<SharedRateLimiter>.Instance,
+        new SharedRateLimiterOptions
+        {
+            FailureMode = RateLimitFailureMode.FailClosed,
+            FailClosedRetryAfter = TimeSpan.FromSeconds(5),
+        });
 
     public async Task<LookupRateDecision> AcquireAsync(
         string scope,
@@ -54,60 +64,44 @@ public sealed class LookupRateGate(ISharedRateLimitStore? store, ILogger<LookupR
         TimeSpan window,
         CancellationToken cancellationToken = default)
     {
-        if (store is null)
+        var result = await limiter
+            .EvaluateAsync($"lookup:{scope}:{key}", limit, RateWindow.Ttl(window), cancellationToken)
+            .ConfigureAwait(false);
+        return result.Outcome switch
         {
-            return AcquireLocal(scope, key, limit, window);
-        }
-
-        try
-        {
-            var result = await store
-                .AcquireAsync($"lookup:{scope}:{key}", 1, limit, window, cancellationToken)
-                .ConfigureAwait(false);
-            return result.Acquired
-                ? new LookupRateDecision(LookupRateOutcome.Allowed, TimeSpan.Zero)
-                : new LookupRateDecision(LookupRateOutcome.Limited, result.RetryAfter);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogWarning(
-                "ルックアップの共有レート制限ストアに接続できないため拒否した（種類={ExceptionType}）",
-                exception.GetType().Name);
-            return new LookupRateDecision(LookupRateOutcome.Unavailable, TimeSpan.FromSeconds(5));
-        }
+            RateLimitOutcome.Allowed => new LookupRateDecision(LookupRateOutcome.Allowed, TimeSpan.Zero),
+            RateLimitOutcome.Limited => new LookupRateDecision(LookupRateOutcome.Limited, result.RetryAfter),
+            _ => new LookupRateDecision(LookupRateOutcome.Unavailable, result.RetryAfter),
+        };
     }
 
-    public void Dispose()
+    private sealed class TypeNameLoggingCounter(IRateLimitCounterAdvanced inner, ILogger logger)
+        : IRateLimitCounterAdvanced
     {
-        foreach (var limiter in local.Values)
+        public async ValueTask<RateLimitCount> AddAsync(
+            string key,
+            long? windowStart,
+            TimeSpan windowLength,
+            int permits,
+            CancellationToken cancellationToken = default)
         {
-            limiter.Dispose();
+            try
+            {
+                return await inner
+                    .AddAsync(key, windowStart, windowLength, permits, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(
+                    "ルックアップの共有レート制限ストアに接続できないため拒否した（種類={ExceptionType}）",
+                    exception.GetType().Name);
+                throw;
+            }
         }
 
-        local.Clear();
-    }
-
-    private LookupRateDecision AcquireLocal(string scope, string key, int limit, TimeSpan window)
-    {
-        var limiter = local.GetOrAdd(
-            $"{scope}|{limit}|{window.Ticks}",
-            _ => PartitionedRateLimiter.Create<string, string>(partitionKey =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey,
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limit,
-                        Window = window,
-                        QueueLimit = 0,
-                    })));
-        using var lease = limiter.AttemptAcquire(key);
-        if (lease.IsAcquired)
-        {
-            return new LookupRateDecision(LookupRateOutcome.Allowed, TimeSpan.Zero);
-        }
-
-        var retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out var value) ? value : window;
-        return new LookupRateDecision(LookupRateOutcome.Limited, retryAfter);
+        public Task<int> HitAsync(string key, long window, CancellationToken cancellationToken = default) =>
+            inner.HitAsync(key, window, cancellationToken);
     }
 }
 

@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging.Abstractions;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
@@ -17,7 +16,7 @@ public class RateLimitPartitionsTests
     private static RateLimiter LimiterFor(string? publicId, int permitLimit)
     {
         var partition = RateLimitPartitions.Survey(
-            publicId, permitLimit, Window, sharedStore: null, NullLogger.Instance);
+            publicId, permitLimit, Window, shared: null);
         return partition.Factory(partition.PartitionKey);
     }
 
@@ -59,9 +58,9 @@ public class RateLimitPartitionsTests
     public void 別のアンケートは別の枠で数えられる()
     {
         var a = RateLimitPartitions.Survey(
-            "pub-a", 2, Window, sharedStore: null, NullLogger.Instance);
+            "pub-a", 2, Window, shared: null);
         var b = RateLimitPartitions.Survey(
-            "pub-b", 2, Window, sharedStore: null, NullLogger.Instance);
+            "pub-b", 2, Window, shared: null);
 
         Assert.NotEqual(a.PartitionKey, b.PartitionKey);
     }

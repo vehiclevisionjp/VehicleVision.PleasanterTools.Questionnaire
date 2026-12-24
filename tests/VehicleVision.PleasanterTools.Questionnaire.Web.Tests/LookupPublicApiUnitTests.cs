@@ -77,7 +77,7 @@ public sealed class LookupPublicApiUnitTests
     [Fact]
     public async Task 枠を超えたら拒否し_数え先ごとに独立する()
     {
-        using var gate = new LookupRateGate(null, NullLogger<LookupRateGate>.Instance);
+        var gate = new LookupRateGate(null, NullLogger<LookupRateGate>.Instance);
         var window = TimeSpan.FromMinutes(5);
 
         for (var i = 0; i < 3; i++)
@@ -92,41 +92,25 @@ public sealed class LookupPublicApiUnitTests
         Assert.Equal(LookupRateOutcome.Allowed, (await gate.AcquireAsync("form", "1.2.3.4", 3, window)).Outcome);
     }
 
-    private sealed class FakeStore(Func<SharedRateLimitResult> behave) : ISharedRateLimitStore
-    {
-        public List<string> Partitions { get; } = [];
-
-        public ValueTask<SharedRateLimitResult> AcquireAsync(
-            string partition,
-            int permitCount,
-            int permitLimit,
-            TimeSpan window,
-            CancellationToken cancellationToken = default)
-        {
-            Partitions.Add(partition);
-            return ValueTask.FromResult(behave());
-        }
-    }
-
     [Fact]
     public async Task 共有ストアの結果に従い_障害時はプロセス内へ退避せず拒否する()
     {
         var logger = NullLogger<LookupRateGate>.Instance;
         var window = TimeSpan.FromMinutes(1);
 
-        var ok = new FakeStore(() => new SharedRateLimitResult(true, TimeSpan.Zero));
-        using var allowGate = new LookupRateGate(ok, logger);
+        var ok = new FakeRateLimitCounter();
+        var allowGate = new LookupRateGate(ok, logger);
         Assert.Equal(LookupRateOutcome.Allowed, (await allowGate.AcquireAsync("form", "p", 1, window)).Outcome);
-        Assert.Equal("lookup:form:p", Assert.Single(ok.Partitions));
+        Assert.Equal("lookup:form:p", Assert.Single(ok.Calls).Key);
 
-        var full = new FakeStore(() => new SharedRateLimitResult(false, TimeSpan.FromSeconds(7)));
-        using var limitGate = new LookupRateGate(full, logger);
+        var full = new FakeRateLimitCounter { Remaining = TimeSpan.FromSeconds(7) };
+        var limitGate = new LookupRateGate(full, logger);
+        await limitGate.AcquireAsync("form", "p", 1, window);
         var limited = await limitGate.AcquireAsync("form", "p", 1, window);
         Assert.Equal(LookupRateOutcome.Limited, limited.Outcome);
         Assert.Equal(TimeSpan.FromSeconds(7), limited.RetryAfter);
 
-        var broken = new FakeStore(() => throw new InvalidOperationException("redis down"));
-        using var downGate = new LookupRateGate(broken, logger);
+        var downGate = new LookupRateGate(new FakeRateLimitCounter { Throws = true }, logger);
         for (var i = 0; i < 5; i++)
         {
             // 上限が 100 でも、障害のあいだは毎回拒否する（プロセス内の枠で通さない）
