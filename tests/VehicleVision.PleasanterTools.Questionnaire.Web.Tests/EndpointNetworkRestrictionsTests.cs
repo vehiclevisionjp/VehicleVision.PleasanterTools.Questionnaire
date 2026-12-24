@@ -29,7 +29,7 @@ public sealed class EndpointNetworkRestrictionsTests
     public void 生存確認は指定したCIDRだけを許す(string path)
     {
         var restrictions = Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.0/8,192.0.2.10/32"));
+            (WebSettingNames.HealthNetworks, "10.0.0.0/8,192.0.2.10/32"));
 
         Assert.True(restrictions.IsAllowed(path, IPAddress.Parse("10.1.2.3")));
         Assert.True(restrictions.IsAllowed(path, IPAddress.Parse("192.0.2.10")));
@@ -40,8 +40,8 @@ public sealed class EndpointNetworkRestrictionsTests
     public void 監視はinheritで生存確認のCIDRを引き継ぐ()
     {
         var restrictions = Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.0/8"),
-            (EndpointNetworkRestrictions.MonitoringSetting, "inherit"));
+            (WebSettingNames.HealthNetworks, "10.0.0.0/8"),
+            (WebSettingNames.MonitoringNetworks, "inherit"));
 
         Assert.True(restrictions.IsAllowed(
             "/api/monitoring/status",
@@ -55,8 +55,8 @@ public sealed class EndpointNetworkRestrictionsTests
     public void OpenAPIはinheritで生存確認のCIDRを引き継ぐ()
     {
         var restrictions = Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.0/8"),
-            (EndpointNetworkRestrictions.OpenApiSetting, "inherit"));
+            (WebSettingNames.HealthNetworks, "10.0.0.0/8"),
+            (WebSettingNames.OpenApiNetworks, "inherit"));
 
         Assert.True(restrictions.IsAllowed(
             "/openapi/v1.json",
@@ -76,7 +76,7 @@ public sealed class EndpointNetworkRestrictionsTests
     public void IPv4射影のIPv6をIPv4のCIDRとして照合する()
     {
         var restrictions = Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.0/8"));
+            (WebSettingNames.HealthNetworks, "10.0.0.0/8"));
 
         Assert.True(restrictions.IsAllowed(
             "/healthz",
@@ -87,8 +87,8 @@ public sealed class EndpointNetworkRestrictionsTests
     public void 対象外の経路は送信元を絞らない()
     {
         var restrictions = Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.0/8"),
-            (EndpointNetworkRestrictions.MonitoringSetting, "192.0.2.0/24"));
+            (WebSettingNames.HealthNetworks, "10.0.0.0/8"),
+            (WebSettingNames.MonitoringNetworks, "192.0.2.0/24"));
 
         Assert.True(restrictions.IsAllowed("/admin", IPAddress.Parse("203.0.113.1")));
     }
@@ -97,10 +97,10 @@ public sealed class EndpointNetworkRestrictionsTests
     public void inheritの綴りを間違えたら起動を止める()
     {
         var exception = Assert.Throws<InvalidOperationException>(() => Read(
-            (EndpointNetworkRestrictions.MonitoringSetting, "inherits")));
+            (WebSettingNames.MonitoringNetworks, "inherits")));
 
         Assert.Contains(
-            EndpointNetworkRestrictions.MonitoringSetting,
+            WebSettingNames.MonitoringNetworks,
             exception.Message,
             StringComparison.Ordinal);
     }
@@ -109,10 +109,10 @@ public sealed class EndpointNetworkRestrictionsTests
     public void CIDRでない値なら起動を止める()
     {
         var exception = Assert.Throws<InvalidOperationException>(() => Read(
-            (EndpointNetworkRestrictions.HealthSetting, "10.0.0.1")));
+            (WebSettingNames.HealthNetworks, "10.0.0.1")));
 
         Assert.Contains(
-            EndpointNetworkRestrictions.HealthSetting,
+            WebSettingNames.HealthNetworks,
             exception.Message,
             StringComparison.Ordinal);
     }
@@ -124,6 +124,6 @@ public sealed class EndpointNetworkRestrictionsTests
             .AddInMemoryCollection(values.Select(value =>
                 new KeyValuePair<string, string?>(value.Key, value.Value)))
             .Build();
-        return EndpointNetworkRestrictions.FromConfiguration(configuration);
+        return EndpointNetworkRules.FromConfiguration(configuration);
     }
 }

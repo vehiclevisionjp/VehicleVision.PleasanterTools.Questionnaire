@@ -284,7 +284,7 @@ public sealed class RootRedirectEndToEndTests
 
             if (pathBase is not null)
             {
-                settings[PathBaseOptions.Setting] = pathBase;
+                settings[WebSettingNames.PathBase] = pathBase;
             }
 
             // 環境変数より強い専用の設定ファイルで、開発者の DB・資格情報を使わせない

@@ -336,7 +336,7 @@ public sealed class ParameterFilesTests : IDisposable
 
         Assert.Equal("test-only-captcha", configuration["CaptchaSecretKey"]);
         Assert.Equal("25", configuration["QUESTIONNAIRE_LOGIN_ATTEMPTS_PER_5MIN"]);
-        Assert.Equal("/questionnaire", PathBaseOptions.FromConfiguration(configuration).Value);
+        Assert.Equal("/questionnaire", PathBaseOptions.FromConfiguration(configuration, WebSettingNames.PathBase).Value);
     }
 
     [Fact]

@@ -720,7 +720,7 @@ public class AppSettingsProviderTests
             },
             Guid.NewGuid());
 
-        var options = await new MailSettingsProvider(provider, PathBaseOptions.Parse("/questionnaire"))
+        var options = await new MailSettingsProvider(provider, PathBaseOptions.Parse("/questionnaire", WebSettingNames.PathBase))
             .GetAsync();
 
         Assert.Equal("https://survey.example.test/questionnaire", options.BaseUrl);
