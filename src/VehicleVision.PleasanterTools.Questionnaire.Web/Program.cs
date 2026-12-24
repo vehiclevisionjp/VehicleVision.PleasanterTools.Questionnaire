@@ -53,7 +53,7 @@ builder.Services.AddSingleton(adminPath);
 // **置き場所のサブパスも起動時に 1 度だけ決める**（Issue #465）。
 // 同じホストの Pleasanter と cookie を分け合うため、本アプリを `/questionnaire` のような
 // サブパスへ置けるようにする。**未設定なら従来どおり `/`。** 書き間違いは起動時に止める
-var pathBase = PathBaseOptions.FromConfiguration(builder.Configuration);
+var pathBase = PathBaseOptions.FromConfiguration(builder.Configuration, WebSettingNames.PathBase);
 builder.Services.AddSingleton(pathBase);
 builder.Services.AddSingleton(PublicOriginOptions.FromConfiguration(builder.Configuration));
 builder.Services.AddSingleton<HtmlShell>();
@@ -74,14 +74,14 @@ builder.Services.AddSingleton(adminPasswordSignInOptions);
 
 // **CIDR の書き間違いは起動時に止める。** 無制限へ黙って落ちると、絞ったつもりの口が開く。
 var endpointNetworkRestrictions =
-    EndpointNetworkRestrictions.FromConfiguration(builder.Configuration);
+    EndpointNetworkRules.FromConfiguration(builder.Configuration);
 
 // **既定は閉じる。** 管理 API を含む仕様から下調べを済ませられるため、
 // 明示した環境だけで出す。
 var openApiExposure = OpenApiExposureOptions.FromConfiguration(builder.Configuration);
 
 // **HTTP を許す構成は運用者に明示させる。** 未設定や false では従来の保護を変えない。
-var transportSecurity = TransportSecurityOptions.FromConfiguration(builder.Configuration);
+var transportSecurity = TransportSecurityOptions.FromConfiguration(builder.Configuration, WebSettingNames.AllowInsecure);
 
 // **環境変数側は画面から変更しない。** DB の保守中にも確実に受付を止めるための運用者の指定。
 var maintenanceOptions = new MaintenanceModeOptions(
@@ -954,7 +954,8 @@ var forwardedHeadersOptions = new ForwardedHeadersOptions
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
 };
 foreach (var network in ForwardedProxyNetworks.Parse(
-             builder.Configuration[ForwardedProxyNetworks.Setting]))
+             builder.Configuration[WebSettingNames.ForwardedNetworks],
+             WebSettingNames.ForwardedNetworks))
 {
     forwardedHeadersOptions.KnownIPNetworks.Add(network);
 }
@@ -964,7 +965,7 @@ app.UseForwardedHeaders(forwardedHeadersOptions);
 // ⚠️ **`UseRouting` を明示する。** 書かないと WebApplication がパイプラインの先頭に
 // 自動で入れ、**サブパスを剥がす前の Path で経路を照合してしまう。**
 // これより後ろ（レート制限・認証・認可）は、今までどおり経路の値と口の宣言を読める
-app.UseQuestionnairePathBase(pathBase);
+app.UseStrictPathBase(pathBase);
 app.UseRouting();
 
 // **転送ヘッダから本当の送信元へ直した後で照合する。**
