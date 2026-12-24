@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using VehicleVision.PleasanterTools.Core.Web;
+using VehicleVision.PleasanterTools.Core.Web.RateLimiting;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
@@ -29,7 +31,7 @@ public readonly record struct AdminApiTokenRateDecision(bool Allowed, TimeSpan R
 /// </description></item>
 /// <item><description>
 /// 共有ストア（Redis）があれば複数台で共有する。<b>ストアに繋がらないときはプロセス内の数えへ倒す</b>
-/// （既存の <see cref="SharedFixedWindowRateLimiter"/> と同じ。Core の <c>IRateLimitStore</c>＝DB の表は、
+/// （ほかの要求の枠と同じ。Core の <c>IRateLimitStore</c>＝DB の表は、
 /// 要求ごとに書き込みが増えるので使わない）。プロセス内の数えは、ストアが正常でも常に進めておく
 /// （ストアが落ちた瞬間に枠が空へ戻らないように）。
 /// </description></item>
@@ -39,7 +41,7 @@ public readonly record struct AdminApiTokenRateDecision(bool Allowed, TimeSpan R
 /// </list>
 /// </remarks>
 public sealed class AdminApiTokenRateGate(
-    ISharedRateLimitStore? store,
+    IRateLimitCounterAdvanced? counter,
     ILogger<AdminApiTokenRateGate> logger,
     TimeProvider? timeProvider = null)
 {
@@ -52,8 +54,10 @@ public sealed class AdminApiTokenRateGate(
     private const int PurgeThreshold = 4096;
 
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
-    private readonly SharedStateWarning _warning = new(logger, timeProvider);
-    private readonly ConcurrentDictionary<string, (long Window, int Count, long EndTicks)> _local = new();
+    private readonly SharedRateLimiter _limiter = SharedRateLimiting.CreateWithLocalFallback(
+        counter ?? new InMemoryRateLimitCounter(time: timeProvider),
+        logger,
+        timeProvider);
     private readonly ConcurrentDictionary<string, long> _reported = new();
 
     /// <summary>この IP は、失敗の枠を使い切っているか。<b>数えない</b>（認証の前に見るだけ）。</summary>
@@ -62,46 +66,17 @@ public sealed class AdminApiTokenRateGate(
         int limit,
         CancellationToken cancellationToken = default)
     {
-        var partition = FailurePartition(ip);
-        if (store is not null)
-        {
-            try
-            {
-                // 数を 0 だけ足して読む。`limit - 1` 以下なら、まだ使い切っていない（`limit` 回目の失敗で締まる）
-                var result = await store
-                    .AcquireAsync(partition, 0, limit - 1, FailureWindow, cancellationToken)
-                    .ConfigureAwait(false);
-                return new AdminApiTokenRateDecision(result.Acquired, result.Acquired ? TimeSpan.Zero : result.RetryAfter);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                _warning.Log(exception, "管理 API のトークンの共有レート制限の KVS に接続できないため、プロセス内の制限へ切り替えた");
-            }
-        }
-
-        var (count, retryAfter) = ReadLocal(partition, FailureWindow);
-        return new AdminApiTokenRateDecision(count < limit, count < limit ? TimeSpan.Zero : retryAfter);
+        var result = await _limiter
+            .PeekAsync(FailurePartition(ip), limit, RateWindow.Ttl(FailureWindow), cancellationToken)
+            .ConfigureAwait(false);
+        return Decide(result);
     }
 
     /// <summary>認証の失敗を 1 回数える。</summary>
-    public async Task RecordFailureAsync(string ip, int limit, CancellationToken cancellationToken = default)
-    {
-        var partition = FailurePartition(ip);
-        AddLocal(partition, FailureWindow);
-        if (store is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await store.AcquireAsync(partition, 1, limit, FailureWindow, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            _warning.Log(exception, "管理 API のトークンの共有レート制限の KVS に接続できないため、プロセス内の制限へ切り替えた");
-        }
-    }
+    public async Task RecordFailureAsync(string ip, CancellationToken cancellationToken = default) =>
+        await _limiter
+            .RecordAsync(FailurePartition(ip), RateWindow.Ttl(FailureWindow), cancellationToken)
+            .ConfigureAwait(false);
 
     /// <summary>トークン 1 本分の要求を 1 回数える。<b>超えたら通さない</b>（DB へ書く前に呼ぶ）。</summary>
     /// <param name="tokenId">トークンの識別子。</param>
@@ -114,23 +89,10 @@ public sealed class AdminApiTokenRateGate(
         CancellationToken cancellationToken = default)
     {
         var partition = $"admin-token:{(write ? "write" : "read")}:{tokenId:N}";
-        var (localCount, localRetryAfter) = AddLocal(partition, TokenWindow);
-        if (store is not null)
-        {
-            try
-            {
-                var result = await store
-                    .AcquireAsync(partition, 1, limit, TokenWindow, cancellationToken)
-                    .ConfigureAwait(false);
-                return new AdminApiTokenRateDecision(result.Acquired, result.Acquired ? TimeSpan.Zero : result.RetryAfter);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                _warning.Log(exception, "管理 API のトークンの共有レート制限の KVS に接続できないため、プロセス内の制限へ切り替えた");
-            }
-        }
-
-        return new AdminApiTokenRateDecision(localCount <= limit, localCount <= limit ? TimeSpan.Zero : localRetryAfter);
+        var result = await _limiter
+            .EvaluateAsync(partition, limit, RateWindow.Ttl(TokenWindow), cancellationToken)
+            .ConfigureAwait(false);
+        return Decide(result);
     }
 
     /// <summary>
@@ -176,44 +138,8 @@ public sealed class AdminApiTokenRateGate(
 
     private static string FailurePartition(string ip) => $"admin-token-fail:{ip}";
 
+    private static AdminApiTokenRateDecision Decide(RateLimitResult result) =>
+        new(result.Allowed, result.Allowed ? TimeSpan.Zero : result.RetryAfter);
+
     private long WindowOf(TimeSpan window) => _time.GetUtcNow().UtcTicks / window.Ticks;
-
-    private (int Count, TimeSpan RetryAfter) ReadLocal(string partition, TimeSpan window)
-    {
-        var current = WindowOf(window);
-        var retryAfter = RetryAfterOf(current, window);
-        return _local.TryGetValue(partition, out var entry) && entry.Window == current
-            ? (entry.Count, retryAfter)
-            : (0, retryAfter);
-    }
-
-    private (int Count, TimeSpan RetryAfter) AddLocal(string partition, TimeSpan window)
-    {
-        var current = WindowOf(window);
-        var now = _time.GetUtcNow().UtcTicks;
-        if (_local.Count > PurgeThreshold)
-        {
-            foreach (var pair in _local)
-            {
-                if (pair.Value.EndTicks < now)
-                {
-                    _local.TryRemove(pair);
-                }
-            }
-        }
-
-        var end = (current + 1) * window.Ticks;
-        var updated = _local.AddOrUpdate(
-            partition,
-            _ => (current, 1, end),
-            (_, previous) => previous.Window == current ? (current, previous.Count + 1, end) : (current, 1, end));
-        return (updated.Count, RetryAfterOf(current, window));
-    }
-
-    private TimeSpan RetryAfterOf(long currentWindow, TimeSpan window)
-    {
-        var next = (currentWindow + 1) * window.Ticks;
-        var remaining = TimeSpan.FromTicks(next - _time.GetUtcNow().UtcTicks);
-        return remaining < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : remaining;
-    }
 }

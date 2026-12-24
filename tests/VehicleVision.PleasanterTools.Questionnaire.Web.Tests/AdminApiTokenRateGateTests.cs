@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using VehicleVision.PleasanterTools.Core.Web;
 using VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 
 namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
@@ -11,35 +12,7 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Tests;
 /// </summary>
 public class AdminApiTokenRateGateTests
 {
-    private sealed class FakeSharedStore : ISharedRateLimitStore
-    {
-        private readonly Dictionary<string, int> _counts = [];
-
-        public bool Throws { get; set; }
-
-        public List<(string Partition, int Permit, int Limit)> Calls { get; } = [];
-
-        public ValueTask<SharedRateLimitResult> AcquireAsync(
-            string partition,
-            int permitCount,
-            int permitLimit,
-            TimeSpan window,
-            CancellationToken cancellationToken = default)
-        {
-            if (Throws)
-            {
-                throw new InvalidOperationException("Redis が応えない");
-            }
-
-            Calls.Add((partition, permitCount, permitLimit));
-            _counts.TryGetValue(partition, out var count);
-            count += permitCount;
-            _counts[partition] = count;
-            return ValueTask.FromResult(new SharedRateLimitResult(count <= permitLimit, TimeSpan.FromSeconds(42)));
-        }
-    }
-
-    private static (AdminApiTokenRateGate Gate, FakeTimeProvider Time) Build(ISharedRateLimitStore? store = null)
+    private static (AdminApiTokenRateGate Gate, FakeTimeProvider Time) Build(IRateLimitCounterAdvanced? store = null)
     {
         var time = new FakeTimeProvider(DateTimeOffset.Parse("2026-11-24T00:00:30Z"));
         return (new AdminApiTokenRateGate(store, NullLogger<AdminApiTokenRateGate>.Instance, time), time);
@@ -55,7 +28,7 @@ public class AdminApiTokenRateGateTests
         for (var i = 0; i < 3; i++)
         {
             Assert.True((await gate.PeekFailuresAsync("192.0.2.1", 3)).Allowed);
-            await gate.RecordFailureAsync("192.0.2.1", 3);
+            await gate.RecordFailureAsync("192.0.2.1");
         }
 
         var blocked = await gate.PeekFailuresAsync("192.0.2.1", 3);
@@ -83,7 +56,7 @@ public class AdminApiTokenRateGateTests
         var (gate, time) = Build();
         for (var i = 0; i < 3; i++)
         {
-            await gate.RecordFailureAsync("192.0.2.1", 3);
+            await gate.RecordFailureAsync("192.0.2.1");
         }
 
         Assert.False((await gate.PeekFailuresAsync("192.0.2.1", 3)).Allowed);
@@ -96,26 +69,26 @@ public class AdminApiTokenRateGateTests
     [Fact]
     public async Task 共有ストアでは_見るときは0足して_数えるときは1足す()
     {
-        var store = new FakeSharedStore();
+        var store = new FakeRateLimitCounter();
         var (gate, _) = Build(store);
 
         await gate.PeekFailuresAsync("192.0.2.1", 3);
-        await gate.RecordFailureAsync("192.0.2.1", 3);
+        await gate.RecordFailureAsync("192.0.2.1");
 
-        Assert.Equal(("admin-token-fail:192.0.2.1", 0, 2), store.Calls[0]);
-        Assert.Equal(("admin-token-fail:192.0.2.1", 1, 3), store.Calls[1]);
+        Assert.Equal(("admin-token-fail:192.0.2.1", null, AdminApiTokenRateGate.FailureWindow, 0), store.Calls[0]);
+        Assert.Equal(("admin-token-fail:192.0.2.1", null, AdminApiTokenRateGate.FailureWindow, 1), store.Calls[1]);
     }
 
     [Fact]
     public async Task 共有ストアで上限に達した送信元は止まる()
     {
-        var store = new FakeSharedStore();
+        var store = new FakeRateLimitCounter();
         var (gate, _) = Build(store);
 
         for (var i = 0; i < 3; i++)
         {
             Assert.True((await gate.PeekFailuresAsync("192.0.2.1", 3)).Allowed);
-            await gate.RecordFailureAsync("192.0.2.1", 3);
+            await gate.RecordFailureAsync("192.0.2.1");
         }
 
         var blocked = await gate.PeekFailuresAsync("192.0.2.1", 3);
@@ -127,12 +100,12 @@ public class AdminApiTokenRateGateTests
     [Fact]
     public async Task 共有ストアが落ちたら_プロセス内の数えへ倒れる()
     {
-        var store = new FakeSharedStore { Throws = true };
+        var store = new FakeRateLimitCounter { Throws = true };
         var (gate, _) = Build(store);
 
         for (var i = 0; i < 3; i++)
         {
-            await gate.RecordFailureAsync("192.0.2.1", 3);
+            await gate.RecordFailureAsync("192.0.2.1");
         }
 
         Assert.False((await gate.PeekFailuresAsync("192.0.2.1", 3)).Allowed);
@@ -175,15 +148,15 @@ public class AdminApiTokenRateGateTests
     [Fact]
     public async Task 共有ストアのトークンの枠は_書き込みと読み取りの区画が別()
     {
-        var store = new FakeSharedStore();
+        var store = new FakeRateLimitCounter();
         var (gate, _) = Build(store);
         var token = Guid.NewGuid();
 
         await gate.AcquireTokenAsync(token, write: true, limit: 5);
         await gate.AcquireTokenAsync(token, write: false, limit: 9);
 
-        Assert.Equal($"admin-token:write:{token:N}", store.Calls[0].Partition);
-        Assert.Equal($"admin-token:read:{token:N}", store.Calls[1].Partition);
+        Assert.Equal($"admin-token:write:{token:N}", store.Calls[0].Key);
+        Assert.Equal($"admin-token:read:{token:N}", store.Calls[1].Key);
     }
 
     // ---- 記録の間引き -------------------------------------------------------------------------

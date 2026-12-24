@@ -37,9 +37,9 @@ public class SharedStateConnectionTests
         var options = SharedStateConnection.CreateOptions(
             $"127.0.0.1:{UnusedPort()}", StartupSettingValidation.DefaultSharedStateTimeoutMilliseconds);
         await using var connection = await ConnectionMultiplexer.ConnectAsync(options);
-        var store = new RedisSharedRateLimitStore(
+        var store = new RedisRateLimitCounter(
             connection, new SharedStateOptions { UseRedis = true });
-        using var gate = new LookupRateGate(store, NullLogger<LookupRateGate>.Instance);
+        var gate = new LookupRateGate(store, NullLogger<LookupRateGate>.Instance);
 
         var stopwatch = Stopwatch.StartNew();
         for (var i = 0; i < 3; i++)

@@ -38,24 +38,52 @@ public class SharedStateStoreIntegrationTests
         }
 
         await using var connection = await ConnectionMultiplexer.ConnectAsync(ConnectionString);
-        var store = new RedisSharedRateLimitStore(connection, Options());
+        var store = new RedisRateLimitCounter(connection, Options());
         var window = TimeSpan.FromSeconds(30);
 
         for (var i = 1; i <= 3; i++)
         {
-            var allowed = await store.AcquireAsync("ip:203.0.113.1", 1, 3, window);
-            Assert.True(allowed.Acquired, $"{i} 回目は通るはず");
+            var counted = await store.AddAsync("ip:203.0.113.1", null, window, 1);
+            Assert.Equal(i, counted.Count);
         }
 
-        var rejected = await store.AcquireAsync("ip:203.0.113.1", 1, 3, window);
-        Assert.False(rejected.Acquired);
+        // **数えずに読むと増えない。**
+        Assert.Equal(3, (await store.AddAsync("ip:203.0.113.1", null, window, 0)).Count);
+        var fourth = await store.AddAsync("ip:203.0.113.1", null, window, 1);
+        Assert.Equal(4, fourth.Count);
 
         // **PEXPIRE が効いていないと TTL が -1 になり、窓が永久に閉じたままになる。**
-        Assert.InRange(rejected.RetryAfter, TimeSpan.FromSeconds(1), window);
+        Assert.InRange(fourth.Remaining, TimeSpan.FromSeconds(1), window);
 
         // 仕切りが違えば数えも別になる。
-        var other = await store.AcquireAsync("ip:203.0.113.2", 1, 3, window);
-        Assert.True(other.Acquired);
+        Assert.Equal(1, (await store.AddAsync("ip:203.0.113.2", null, window, 1)).Count);
+    }
+
+    [Fact]
+    public async Task 要求の枠は本物のKVSで置き換え前と同じ鍵に数える()
+    {
+        if (ConnectionString is null)
+        {
+            return;
+        }
+
+        await using var connection = await ConnectionMultiplexer.ConnectAsync(ConnectionString);
+        var options = Options();
+        var shared = SharedRateLimiting.CreateWithLocalFallback(
+            new RedisRateLimitCounter(connection, options), NullLogger.Instance);
+        var partition = RateLimitPartitions.FixedWindow(
+            "203.0.113.1", "login", 1, TimeSpan.FromSeconds(30), shared);
+        using var limiter = partition.Factory(partition.PartitionKey);
+
+        using var first = await limiter.AcquireAsync();
+        using var second = await limiter.AcquireAsync();
+
+        Assert.True(first.IsAcquired);
+        Assert.False(second.IsAcquired);
+        var stored = await connection.GetDatabase()
+            .StringGetWithExpiryAsync(options.KeyPrefix + "rate:login:203.0.113.1");
+        Assert.Equal(2, (int)stored.Value);
+        Assert.NotNull(stored.Expiry);
     }
 
     [Fact]
