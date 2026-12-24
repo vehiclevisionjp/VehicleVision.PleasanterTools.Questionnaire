@@ -22,9 +22,10 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Localization;
 /// </remarks>
 public static class RequestLanguage
 {
+    private static readonly HashSet<string> Supported = new(SupportedLanguages.All, StringComparer.Ordinal);
+
     /// <summary>この要求へ返す言語。決まらなければ既定の言語。</summary>
+    /// <remarks>ヘッダの解釈（品質値の大きい順・地域は見ない）は Core.Web の <c>AcceptLanguage</c>。</remarks>
     public static string Of(HttpContext context) =>
-        SupportedLanguages.Resolve(
-            requested: null,
-            acceptLanguageHeader: context.Request.Headers.AcceptLanguage.ToString());
+        AcceptLanguage.Resolve(context.Request.Headers.AcceptLanguage, Supported) ?? SupportedLanguages.Default;
 }

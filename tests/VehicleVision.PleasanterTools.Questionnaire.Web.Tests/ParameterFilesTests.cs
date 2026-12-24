@@ -223,6 +223,16 @@ public sealed class ParameterFilesTests : IDisposable
     }
 
     [Fact]
+    public void FILEの値が空白だけなら_絶対パスでないとして止める()
+    {
+        Env("QUESTIONNAIRE_TEST_BLANK_FILE", " ");
+
+        var exception = Assert.Throws<InvalidOperationException>(Build);
+
+        Assert.Contains("絶対パス", exception.Message);
+    }
+
+    [Fact]
     public void 空の秘密ファイルでは止める()
     {
         Env("QUESTIONNAIRE_TEST_EMPTY_FILE", SecretFile("\n"));
