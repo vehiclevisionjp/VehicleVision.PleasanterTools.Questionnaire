@@ -18,14 +18,14 @@ public sealed class SecretFileConfigurationProvider : ConfigurationProvider
     public const string FileSuffix = "_FILE";
 
     /// <summary>秘密ファイルに許す最大サイズ。</summary>
-    public const int MaximumFileSizeBytes = 64 * 1024;
+    public const int MaximumFileSizeBytes = SecretFiles.MaximumFileSizeBytes;
 
     /// <inheritdoc />
     public override void Load()
     {
-        var variables = Environment.GetEnvironmentVariables();
-
-        foreach (System.Collections.DictionaryEntry entry in variables)
+        // ファイルの読み取りと受理の条件は Core.Web の SecretFiles。Core へ渡す前に、本アプリの従来の扱いへそろえる
+        var environment = new List<KeyValuePair<string, string?>>();
+        foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
         {
             if (entry.Key is not string fileKey
                 || entry.Value is not string path
@@ -35,68 +35,19 @@ public sealed class SecretFileConfigurationProvider : ConfigurationProvider
                 continue;
             }
 
+            // Core は空・空白だけの *_FILE を指定なしとする。本アプリは絶対パスでないとして拒否するので、相対パスの形で渡す
+            environment.Add(new KeyValuePair<string, string?>(fileKey, string.IsNullOrWhiteSpace(path) ? "." + path : path));
+
             var key = fileKey[..^FileSuffix.Length];
-            var directValue = Environment.GetEnvironmentVariable(key);
-            if (directValue is not null)
+            if (Environment.GetEnvironmentVariable(key) is { } directValue)
             {
-                throw new InvalidOperationException(
-                    $"環境変数 '{key}' と '{fileKey}' は同時に指定できません。");
+                environment.Add(new KeyValuePair<string, string?>(key, directValue));
             }
-
-            Data[key] = ReadValue(key, path);
-        }
-    }
-
-    private static string ReadValue(string key, string path)
-    {
-        if (!Path.IsPathFullyQualified(path))
-        {
-            throw new InvalidOperationException(
-                $"環境変数 '{key}_FILE' には絶対パスを指定してください。");
         }
 
-        try
+        foreach (var (key, value) in SecretFiles.Read(environment, Prefix))
         {
-            var file = new FileInfo(path);
-            if (!file.Exists)
-            {
-                throw new InvalidOperationException(
-                    $"環境変数 '{key}_FILE' のファイルが見つかりません: {path}");
-            }
-
-            if (file.Length > MaximumFileSizeBytes)
-            {
-                throw new InvalidOperationException(
-                    $"環境変数 '{key}_FILE' のファイルが大きすぎます: {path}");
-            }
-
-            var value = File.ReadAllText(path);
-            if (value.Length > 0 && value[^1] == '\n')
-            {
-                value = value[..^1];
-                if (value.Length > 0 && value[^1] == '\r')
-                {
-                    value = value[..^1];
-                }
-            }
-
-            if (value.Length == 0)
-            {
-                throw new InvalidOperationException(
-                    $"環境変数 '{key}_FILE' のファイルは空です: {path}");
-            }
-
-            return value;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            throw new InvalidOperationException(
-                $"環境変数 '{key}_FILE' のファイルを読み取れません: {path}");
+            Data[key] = value;
         }
     }
 }

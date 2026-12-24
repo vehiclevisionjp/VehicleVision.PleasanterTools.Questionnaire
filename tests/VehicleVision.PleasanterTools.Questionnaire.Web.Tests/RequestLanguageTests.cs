@@ -49,6 +49,18 @@ public class RequestLanguageTests
     }
 
     [Fact]
+    public void 重みが同じなら先に書かれた方を採る()
+    {
+        Assert.Equal("en", Resolve("en, ja"));
+    }
+
+    [Fact]
+    public void 重みの無い項目は重み1として扱う()
+    {
+        Assert.Equal("ja", Resolve("ja, en;q=0.9"));
+    }
+
+    [Fact]
     public void 重みがゼロの言語は選ばない()
     {
         Assert.Equal("en", Resolve("ja;q=0, en;q=0.5"));
