@@ -223,6 +223,16 @@ public sealed class ParameterFilesTests : IDisposable
     }
 
     [Fact]
+    public void FILEの値が空白だけなら_絶対パスでないとして止める()
+    {
+        Env("QUESTIONNAIRE_TEST_BLANK_FILE", " ");
+
+        var exception = Assert.Throws<InvalidOperationException>(Build);
+
+        Assert.Contains("絶対パス", exception.Message);
+    }
+
+    [Fact]
     public void 空の秘密ファイルでは止める()
     {
         Env("QUESTIONNAIRE_TEST_EMPTY_FILE", SecretFile("\n"));
@@ -336,7 +346,7 @@ public sealed class ParameterFilesTests : IDisposable
 
         Assert.Equal("test-only-captcha", configuration["CaptchaSecretKey"]);
         Assert.Equal("25", configuration["QUESTIONNAIRE_LOGIN_ATTEMPTS_PER_5MIN"]);
-        Assert.Equal("/questionnaire", PathBaseOptions.FromConfiguration(configuration).Value);
+        Assert.Equal("/questionnaire", PathBaseOptions.FromConfiguration(configuration, WebSettingNames.PathBase).Value);
     }
 
     [Fact]

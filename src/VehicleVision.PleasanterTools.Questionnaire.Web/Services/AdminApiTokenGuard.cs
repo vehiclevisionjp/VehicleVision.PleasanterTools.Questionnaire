@@ -240,7 +240,7 @@ public sealed class AdminApiTokenLimitMiddleware(
             var reason = validation?.Rejection?.ToString() ?? "MalformedHeader";
 
             await gate
-                .RecordFailureAsync(AdminApiTokenGuardHelper.IpKeyOf(context), options.FailuresPer5Min, context.RequestAborted)
+                .RecordFailureAsync(AdminApiTokenGuardHelper.IpKeyOf(context), context.RequestAborted)
                 .ConfigureAwait(false);
             await auditor.WriteAuthFailureAsync(context, reason).ConfigureAwait(false);
 

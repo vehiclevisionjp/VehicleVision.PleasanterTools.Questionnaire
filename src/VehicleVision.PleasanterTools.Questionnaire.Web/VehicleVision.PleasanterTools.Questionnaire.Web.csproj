@@ -65,12 +65,6 @@
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.TotpService" Alias="TotpService" />
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.InvitationToken" Alias="InvitationToken" />
     <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.Services.RecoveryCode" Alias="RecoveryCode" />
-    <!-- Core.Web 0.1.1 が同名の型を追加したため、本アプリの型を別名で明示する（暗黙の using との曖昧さを避ける） -->
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.EndpointNetworkRestrictions" Alias="EndpointNetworkRestrictions" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.ForwardedProxyNetworks" Alias="ForwardedProxyNetworks" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.PathBaseOptions" Alias="PathBaseOptions" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.StaticCachePolicy" Alias="StaticCachePolicy" />
-    <Using Include="VehicleVision.PleasanterTools.Questionnaire.Web.TransportSecurityOptions" Alias="TransportSecurityOptions" />
   </ItemGroup>
 
   <ItemGroup>

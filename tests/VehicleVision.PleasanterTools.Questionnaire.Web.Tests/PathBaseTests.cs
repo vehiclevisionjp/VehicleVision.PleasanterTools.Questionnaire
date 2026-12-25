@@ -30,7 +30,7 @@ public class PathBaseTests
     [InlineData("/")]
     public void 未設定と根はサブパス無し(string? value)
     {
-        var options = PathBaseOptions.Parse(value);
+        var options = PathBaseOptions.Parse(value, WebSettingNames.PathBase);
 
         Assert.False(options.IsConfigured);
         Assert.Equal(PathString.Empty, options.Value);
@@ -42,7 +42,7 @@ public class PathBaseTests
     [InlineData("/Q-1_a.b~c")]
     public void 使える値はそのまま受け付ける(string value)
     {
-        var options = PathBaseOptions.Parse(value);
+        var options = PathBaseOptions.Parse(value, WebSettingNames.PathBase);
 
         Assert.True(options.IsConfigured);
         Assert.Equal(value, options.Value.Value);
@@ -64,10 +64,10 @@ public class PathBaseTests
     [InlineData("https://example.com/questionnaire")]
     public void 書き間違いは起動時に止める(string value)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => PathBaseOptions.Parse(value));
+        var exception = Assert.Throws<InvalidOperationException>(() => PathBaseOptions.Parse(value, WebSettingNames.PathBase));
 
         // **英語で出す。** Azure の Kudu の Debug console で日本語が化ける（Issue #225）
-        Assert.Contains(PathBaseOptions.Setting, exception.Message, StringComparison.Ordinal);
+        Assert.Contains(WebSettingNames.PathBase, exception.Message, StringComparison.Ordinal);
         Assert.All(exception.Message, character => Assert.True(character < 0x80));
     }
 
@@ -80,7 +80,7 @@ public class PathBaseTests
     [InlineData("https://example.com/portal", "https://example.com/portal/questionnaire")]
     public void メールの起点にはサブパスを1度だけ足す(string baseUrl, string expected)
     {
-        var options = PathBaseOptions.Parse("/questionnaire");
+        var options = PathBaseOptions.Parse("/questionnaire", WebSettingNames.PathBase);
 
         Assert.Equal(expected, options.ComposePublicUrl(baseUrl));
     }
@@ -89,7 +89,7 @@ public class PathBaseTests
     public void サブパス無しならメールの起点を変えない()
     {
         Assert.Equal("https://example.com/", PathBaseOptions.Root.ComposePublicUrl("https://example.com/"));
-        Assert.Null(PathBaseOptions.Parse("/questionnaire").ComposePublicUrl(null));
+        Assert.Null(PathBaseOptions.Parse("/questionnaire", WebSettingNames.PathBase).ComposePublicUrl(null));
     }
 
     // ---- 入口の HTML ------------------------------------------------------------
@@ -332,7 +332,7 @@ public class PathBaseTests
             });
         }
 
-        app.UseQuestionnairePathBase(PathBaseOptions.Parse(pathBase));
+        app.UseStrictPathBase(PathBaseOptions.Parse(pathBase, WebSettingNames.PathBase));
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();

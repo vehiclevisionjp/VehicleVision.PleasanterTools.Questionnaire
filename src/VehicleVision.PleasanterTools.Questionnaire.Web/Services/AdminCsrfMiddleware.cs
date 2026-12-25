@@ -6,7 +6,7 @@ namespace VehicleVision.PleasanterTools.Questionnaire.Web.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// ⚠️ **<c>UseQuestionnairePathBase</c> と <c>UseRouting</c> より後ろに置く。**
+/// ⚠️ **<c>UseStrictPathBase</c> と <c>UseRouting</c> より後ろに置く。**
 /// 例外のパスは、サブパスを剥がした後の <c>Path</c> で照合する。
 /// 認証より前に置いて、**未認証の別オリジンの要求（ログインの試行など）も同じく拒む。**
 /// </para>

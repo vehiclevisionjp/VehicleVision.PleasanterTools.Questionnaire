@@ -203,7 +203,7 @@ public sealed class AdminCsrfEndToEndTests
     public async Task サブパスの配置でも例外と照合が効く()
     {
         await using var host = await AdminContractHost.StartAsync(
-            settings: new Dictionary<string, string> { [PathBaseOptions.Setting] = "/questionnaire" });
+            settings: new Dictionary<string, string> { [WebSettingNames.PathBase] = "/questionnaire" });
         var admin = await host.SeedAdminAsync(withTotp: false);
         using var client = host.CreateClient();
 

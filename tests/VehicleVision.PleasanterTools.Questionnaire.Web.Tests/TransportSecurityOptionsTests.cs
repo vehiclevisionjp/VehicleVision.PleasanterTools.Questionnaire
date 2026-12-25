@@ -12,7 +12,7 @@ public class TransportSecurityOptionsTests
             :
             [
                 new KeyValuePair<string, string?>(
-                    TransportSecurityOptions.AllowInsecureSetting,
+                    WebSettingNames.AllowInsecure,
                     value),
             ];
 
@@ -24,7 +24,7 @@ public class TransportSecurityOptionsTests
     [Fact]
     public void 未設定では従来どおりHTTPSを強制する()
     {
-        var options = TransportSecurityOptions.FromConfiguration(Configuration());
+        var options = TransportSecurityOptions.FromConfiguration(Configuration(), WebSettingNames.AllowInsecure);
 
         Assert.False(options.AllowInsecure);
     }
@@ -35,7 +35,7 @@ public class TransportSecurityOptionsTests
     [InlineData("false", false)]
     public void 真偽値を明示できる(string value, bool expected)
     {
-        var options = TransportSecurityOptions.FromConfiguration(Configuration(value));
+        var options = TransportSecurityOptions.FromConfiguration(Configuration(value), WebSettingNames.AllowInsecure);
 
         Assert.Equal(expected, options.AllowInsecure);
     }
@@ -44,6 +44,6 @@ public class TransportSecurityOptionsTests
     public void 読めない値は安全側へ見せかけず起動を止める()
     {
         Assert.Throws<InvalidOperationException>(
-            () => TransportSecurityOptions.FromConfiguration(Configuration("yes")));
+            () => TransportSecurityOptions.FromConfiguration(Configuration("yes"), WebSettingNames.AllowInsecure));
     }
 }
