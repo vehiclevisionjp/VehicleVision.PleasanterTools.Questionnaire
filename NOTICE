@@ -120,14 +120,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
 
   svelte 5.59.2 / MIT / https://www.npmjs.com/package/svelte
   vite 8.4.0 / MIT / https://www.npmjs.com/package/vite
-  @sveltejs/vite-plugin-svelte 7.3.2 / MIT
+  @sveltejs/vite-plugin-svelte 7.4.0 / MIT
   svelte-check 4.7.8 / MIT
   vitest 5.1.2 / MIT / https://www.npmjs.com/package/vitest
   sass 1.108.2 / MIT
   typescript 6.0.3 / Apache-2.0
-  @typescript/native（npm:typescript@7.0.2 の別名。svelte-check --tsgo 用） / Apache-2.0
+  @typescript/native（npm:typescript@7.1.2 の別名。svelte-check --tsgo 用） / Apache-2.0
   eslint 10.16.0 / MIT / https://www.npmjs.com/package/eslint
-  typescript-eslint 8.74.0 / MIT / https://www.npmjs.com/package/typescript-eslint
+  typescript-eslint 8.79.0 / MIT / https://www.npmjs.com/package/typescript-eslint
   eslint-plugin-svelte 3.24.1 / MIT / https://www.npmjs.com/package/eslint-plugin-svelte
   qrcode 1.5.4 / MIT / https://github.com/soldair/node-qrcode
   @types/qrcode 1.5.6 / MIT（DefinitelyTyped） / https://github.com/DefinitelyTyped/DefinitelyTyped
